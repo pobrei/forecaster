@@ -101,7 +101,9 @@ test.describe('Forecaster Route Lifecycle & Forecast Synthesis', () => {
 
     if (!isMobile) {
       await page.getByRole('button', { name: /Export Dossier/i }).click({ force: true });
-      await expect(page.getByText(/04 · Export & Cue Sheet/i).first()).toBeVisible();
+      await expect(
+        page.getByText(/Export ready once a route and forecast are generated|04 · Export & Cue Sheet/i).first()
+      ).toBeVisible();
 
       await page.getByRole('button', { name: /Map & Route/i }).click({ force: true });
       await expect(page.getByRole('button', { name: /^Paper$/i })).toBeVisible();
