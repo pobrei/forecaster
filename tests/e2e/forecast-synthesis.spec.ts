@@ -61,7 +61,7 @@ test.describe('Forecaster Route Lifecycle & Forecast Synthesis', () => {
     }
 
     // Forecast Generation
-    const generateBtn = page.getByRole('button', { name: /Generate Forecast|Refresh Forecast/i });
+    const generateBtn = page.getByRole('button', { name: /Generate Forecast|Update Forecast/i });
     await expect(generateBtn).toBeEnabled();
 
     const weatherPromise = page
@@ -75,7 +75,7 @@ test.describe('Forecaster Route Lifecycle & Forecast Synthesis', () => {
     await weatherPromise;
 
     await expect(
-      page.getByRole('button', { name: /Refresh Forecast/i })
+      page.getByRole('button', { name: /Update Forecast/i })
     ).toBeVisible({ timeout: 25000 });
   });
 
@@ -89,7 +89,7 @@ test.describe('Forecaster Route Lifecycle & Forecast Synthesis', () => {
     if (isMobile) {
       await page.getByRole('button', { name: 'Models', exact: true }).tap();
     } else {
-      await page.getByRole('button', { name: /03 Models/i }).first().click({ force: true });
+      await page.getByRole('button', { name: /Model Comparison/i }).first().click({ force: true });
     }
 
     await expect(page.getByText(/03 · Multi-Model Comparison/i).first()).toBeVisible();
@@ -100,10 +100,10 @@ test.describe('Forecaster Route Lifecycle & Forecast Synthesis', () => {
     await page.getByRole('button', { name: 'Precipitation' }).click({ force: true });
 
     if (!isMobile) {
-      await page.getByRole('button', { name: /04 Export/i }).click({ force: true });
+      await page.getByRole('button', { name: /Export Dossier/i }).click({ force: true });
       await expect(page.getByText(/04 · Export & Cue Sheet/i).first()).toBeVisible();
 
-      await page.getByRole('button', { name: /01 Map/i }).click({ force: true });
+      await page.getByRole('button', { name: /Map & Route/i }).click({ force: true });
       await expect(page.getByRole('button', { name: /^Paper$/i })).toBeVisible();
     }
   });
