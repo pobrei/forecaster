@@ -3,25 +3,45 @@
 import { UNITS } from './constants';
 
 /**
+ * Numeric unit converters (metric inputs -> metric or imperial numeric output)
+ */
+export function convertTemp(tempC: number, unit: 'metric' | 'imperial' = 'metric'): number {
+  return unit === 'imperial' ? (tempC * 9) / 5 + 32 : tempC;
+}
+
+export function convertWindSpeed(speedMs: number, unit: 'metric' | 'imperial' = 'metric'): number {
+  return unit === 'imperial' ? speedMs * 2.23694 : speedMs * 3.6;
+}
+
+export function convertDistance(distanceKm: number, unit: 'metric' | 'imperial' = 'metric'): number {
+  return unit === 'imperial' ? distanceKm * 0.621371 : distanceKm;
+}
+
+export function convertElevation(elevationM: number, unit: 'metric' | 'imperial' = 'metric'): number {
+  return unit === 'imperial' ? elevationM * 3.28084 : elevationM;
+}
+
+/**
  * Format temperature based on unit system
  */
 export function formatTemperature(temp: number, unit: 'metric' | 'imperial' = 'metric'): string {
   if (unit === 'imperial') {
-    const fahrenheit = (temp * 9/5) + 32;
+    const fahrenheit = convertTemp(temp, 'imperial');
     return `${Math.round(fahrenheit)}${UNITS.IMPERIAL.TEMPERATURE}`;
   }
   return `${Math.round(temp)}${UNITS.METRIC.TEMPERATURE}`;
 }
 
 /**
- * Format wind speed based on unit system
+ * Format wind speed based on unit system (input is always m/s; displays km/h or mph)
  */
 export function formatWindSpeed(speed: number, unit: 'metric' | 'imperial' = 'metric'): string {
   if (unit === 'imperial') {
-    const mph = speed * 2.237;
+    const mph = convertWindSpeed(speed, 'imperial');
     return `${Math.round(mph)} ${UNITS.IMPERIAL.WIND_SPEED}`;
   }
-  return `${Math.round(speed)} ${UNITS.METRIC.WIND_SPEED}`;
+  const kmh = convertWindSpeed(speed, 'metric');
+  return `${Math.round(kmh)} ${UNITS.METRIC.WIND_SPEED}`;
 }
 
 /**

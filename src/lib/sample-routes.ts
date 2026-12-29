@@ -97,6 +97,23 @@ export const SAMPLE_EXPEDITIONS: SampleRoutePreset[] = [
     route: createAlpine45KmSampleRoute(),
   },
   {
+    id: 'exp-catalonia-garraf',
+    title: 'Garraf – Montserrat Gravel',
+    subtitle: 'Vilanova Coastal Limestone to Montserrat Foothills',
+    region: 'Catalonia, Spain',
+    tag: 'GRAVEL ENDURANCE // 68.0 KM',
+    distanceKm: 68.0,
+    elevationGainM: 1420,
+    route: {
+      id: 'sample-catalonia-garraf',
+      name: 'Garraf – Montserrat Gravel Loop (68km)',
+      totalDistance: 68.0,
+      totalElevationGain: 1420,
+      estimatedDuration: 4.5,
+      points: generateRoutePoints(41.2242, 1.7259, 41.5933, 1.8376, 15, 780, 32, 68.0),
+    },
+  },
+  {
     id: 'exp-dolomites',
     title: 'Dolomites Alta Via',
     subtitle: 'Tre Cime di Lavaredo & Cristallo',

@@ -60,7 +60,7 @@ export interface WeatherData {
   clouds: number; // %
   visibility: number; // meters
   wind_speed: number; // m/s
-  wind_deg: number; // degrees
+  wind_deg: number; // degrees (meteorological origin: direction wind blows FROM)
   wind_gust?: number; // m/s
   weather: WeatherCondition[];
   pop?: number; // Probability of precipitation (0-1)
@@ -70,6 +70,9 @@ export interface WeatherData {
   snow?: {
     "1h"?: number; // mm
   };
+  is_day?: boolean;
+  sunrise?: string; // ISO local/UTC timestamp from provider
+  sunset?: string; // ISO local/UTC timestamp from provider
 }
 
 export interface WeatherForecast {
@@ -94,6 +97,7 @@ export interface AppSettings {
   forecastInterval: number; // km
   units: 'metric' | 'imperial';
   timezone: string;
+  climbAdjusted?: boolean; // Optional Naismith/gradient climbing time penalty
 }
 
 export interface AppState {

@@ -180,20 +180,21 @@ export const weatherRequestValidationSchema = z.preprocess(
         estimatedTime: z.date().optional()
       })).min(2).max(GPX_CONSTRAINTS.MAX_WAYPOINTS),
       totalDistance: z.number().min(0).max(50000),
-      totalElevationGain: z.number().min(0).max(20000), // Max 20km elevation gain
-      estimatedDuration: z.number().min(0).max(24 * 60 * 60 * 1000), // Max 24 hours
+      totalElevationGain: z.number().min(0).max(30000).optional(), // Max 30km elevation gain
+      estimatedDuration: z.number().min(0).max(24 * 60 * 60 * 1000).optional(),
       createdAt: z.date()
     }),
     settings: z.object({
       startTime: z.date()
         .refine((date) => date >= new Date(Date.now() - 24 * 60 * 60 * 1000),
           'Start time cannot be more than 24 hours in the past')
-        .refine((date) => date <= new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          'Start time cannot be more than 7 days in the future')
+        .refine((date) => date <= new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+          'Start time cannot be more than 14 days in the future')
         .optional(),
       averageSpeed: z.number().min(ROUTE_CONFIG.MIN_SPEED).max(ROUTE_CONFIG.MAX_SPEED).optional(),
       forecastInterval: z.number().min(ROUTE_CONFIG.MIN_INTERVAL).max(ROUTE_CONFIG.MAX_INTERVAL).optional(),
       units: z.enum(['metric', 'imperial']).optional(),
+      climbAdjusted: z.boolean().optional(),
       timezone: z.string().min(1).max(50)
         .refine((tz) => {
           try {

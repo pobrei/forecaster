@@ -176,4 +176,38 @@ describe('ActivityPacePresets', () => {
     // 30 km / 5 km interval + 1 = 7 points
     expect(screen.getByText('7 points')).toBeInTheDocument();
   });
+
+  it('sets tomorrow morning departure via quick presets and fine-tunes by ±30m', () => {
+    const onSettingsChange = jest.fn();
+    const futureBase = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    futureBase.setHours(8, 0, 0, 0);
+
+    render(
+      <ActivityPacePresets
+        settings={{ ...mockSettings, startTime: futureBase }}
+        onSettingsChange={onSettingsChange}
+      />
+    );
+
+    // Click "Tmrw 07:00"
+    fireEvent.click(screen.getByRole('button', { name: 'Tmrw 07:00' }));
+    const presetCall = onSettingsChange.mock.calls[0][0] as AppSettings;
+    const expectedTomorrow = new Date();
+    expectedTomorrow.setDate(expectedTomorrow.getDate() + 1);
+    expect(presetCall.startTime.getDate()).toBe(expectedTomorrow.getDate());
+    expect(presetCall.startTime.getHours()).toBe(7);
+    expect(presetCall.startTime.getMinutes()).toBe(0);
+
+    // Click "+30m"
+    fireEvent.click(screen.getByRole('button', { name: '+30m' }));
+    const nudgePlusCall = onSettingsChange.mock.calls[1][0] as AppSettings;
+    expect(nudgePlusCall.startTime.getHours()).toBe(8);
+    expect(nudgePlusCall.startTime.getMinutes()).toBe(30);
+
+    // Click "-30m"
+    fireEvent.click(screen.getByRole('button', { name: '-30m' }));
+    const nudgeMinusCall = onSettingsChange.mock.calls[2][0] as AppSettings;
+    expect(nudgeMinusCall.startTime.getHours()).toBe(7);
+    expect(nudgeMinusCall.startTime.getMinutes()).toBe(30);
+  });
 });

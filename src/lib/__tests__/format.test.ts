@@ -70,9 +70,9 @@ describe('Wind Direction Functions', () => {
   });
 
   describe('formatWindInfo', () => {
-    it('should format complete wind information in metric units', () => {
+    it('should format complete wind information in metric units (km/h)', () => {
       const result = formatWindInfo(10, 90, 'metric');
-      expect(result).toContain('10 m/s');
+      expect(result).toContain('36 km/h');
       expect(result).toContain('→'); // Simple arrow
       expect(result).toContain('E');
     });

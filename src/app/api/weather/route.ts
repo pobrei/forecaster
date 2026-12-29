@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getWeatherForecasts } from '@/lib/weather-service';
 import { sampleRoutePoints } from '@/lib/gpx-parser';
+import { computeRoutePointTimestamps } from '@/lib/route-pacing';
 import { getCachedForecast, setCachedForecast } from '@/lib/forecast-cache';
 import { APIResponse, WeatherResponse, RoutePoint } from '@/types';
 import { ERROR_MESSAGES, SUCCESS_MESSAGES, ROUTE_CONFIG, GPX_CONSTRAINTS } from '@/lib/constants';
@@ -77,14 +78,12 @@ async function weatherHandler(
     console.log(`Large route detected (${sampledPoints.length} points). Consider using /api/weather/progressive endpoint.`);
   }
 
-  // Add estimated times to route points
-  const pointsWithTime: RoutePoint[] = sampledPoints.map(point => ({
-    ...point,
-    estimatedTime: new Date(
-      finalSettings.startTime.getTime() +
-      (point.distance / finalSettings.averageSpeed) * 60 * 60 * 1000
-    )
-  }));
+  // Add estimated times to route points (with optional grade-adjusted climbing pace)
+  const pointsWithTime: RoutePoint[] = computeRoutePointTimestamps(
+    route,
+    sampledPoints,
+    finalSettings
+  );
 
   // Get weather forecasts with comprehensive error handling
   // Adjust timeout based on route size (Vercel has 10s hobby, 30s pro limit)

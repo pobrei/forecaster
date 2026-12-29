@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getWeatherForecasts } from '@/lib/weather-service';
 import { sampleRoutePoints } from '@/lib/gpx-parser';
+import { computeRoutePointTimestamps } from '@/lib/route-pacing';
 import { RoutePoint, WeatherForecast, Route, AppSettings } from '@/types';
 import { ROUTE_CONFIG } from '@/lib/constants';
 import { withRetryAndTimeout } from '@/lib/api-error-handler';
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
       averageSpeed: settings?.averageSpeed || ROUTE_CONFIG.DEFAULT_SPEED,
       forecastInterval: settings?.forecastInterval || ROUTE_CONFIG.DEFAULT_INTERVAL,
       units: settings?.units || 'metric',
+      climbAdjusted: Boolean(settings?.climbAdjusted),
     };
 
     if (points && Array.isArray(points) && points.length > 0) {
@@ -52,20 +54,13 @@ export async function POST(request: NextRequest) {
       totalChunks = 1;
     } else if (route && route.points && route.points.length >= 2) {
       const sampled = sampleRoutePoints(route, finalSettings.forecastInterval);
-      totalPoints = sampled.length;
+      const sampledWithTime = computeRoutePointTimestamps(route, sampled, finalSettings);
+      totalPoints = sampledWithTime.length;
       totalChunks = Math.ceil(totalPoints / chunkSize);
 
       const startIdx = chunkIndex * chunkSize;
       const endIdx = Math.min(startIdx + chunkSize, totalPoints);
-      const chunkSampled = sampled.slice(startIdx, endIdx);
-
-      pointsToFetch = chunkSampled.map(point => ({
-        ...point,
-        estimatedTime: new Date(
-          finalSettings.startTime.getTime() +
-          (point.distance / finalSettings.averageSpeed) * 60 * 60 * 1000
-        )
-      }));
+      pointsToFetch = sampledWithTime.slice(startIdx, endIdx);
     } else {
       return NextResponse.json(
         { success: false, error: 'Valid route or points array is required' },

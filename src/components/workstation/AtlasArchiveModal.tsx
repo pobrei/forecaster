@@ -1,21 +1,21 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Database, 
-  X, 
-  Trash2, 
-  Calendar, 
-  Mountain, 
-  Wind, 
-  Thermometer, 
-  ArrowRight, 
+import {
+  Database,
+  X,
+  Trash2,
+  Calendar,
+  Mountain,
+  Wind,
+  Thermometer,
+  ArrowUpRight,
   RefreshCw,
-  Sparkles,
-  Plus
+  Plus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Route, WeatherForecast, AppSettings } from '@/types';
+import { formatDistance, formatTemperature, formatWindSpeed, formatElevation } from '@/lib/format';
 import { playTactileClick, playTelemetryChirp } from '@/lib/audio-fx';
 import { toast } from 'sonner';
 
@@ -27,13 +27,16 @@ export interface SavedExpeditionSummary {
     totalDistance: number;
     totalElevationGain?: number;
     estimatedDuration?: number;
-    pointCount: number;
-    forecastPointCount: number;
+    pointsCount?: number;
+    pointCount?: number;
+    forecastPointCount?: number;
     minTemp?: number;
     maxTemp?: number;
     maxWind?: number;
   };
-  savedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  savedAt?: string;
 }
 
 export interface FullSavedExpedition extends SavedExpeditionSummary {
@@ -46,15 +49,62 @@ interface AtlasArchiveModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeRoute: Route | null;
-  onLoadExpedition: (expedition: { route: Route; forecasts: WeatherForecast[]; settings?: AppSettings }) => void;
-  onSaveCurrentRoute?: () => void;
+  units?: 'metric' | 'imperial';
+  onLoadExpedition: (expedition: {
+    route: Route;
+    forecasts: WeatherForecast[];
+    settings?: AppSettings;
+  }) => void;
+  onSaveCurrentRoute?: () => Promise<void> | void;
   isSavingCurrent?: boolean;
+}
+
+function reviveExpeditionDates(full: FullSavedExpedition): {
+  route: Route;
+  forecasts: WeatherForecast[];
+  settings?: AppSettings;
+} {
+  const revivedRoute: Route = {
+    ...full.route,
+    points: (full.route?.points || []).map((p) => ({
+      ...p,
+      estimatedTime: p.estimatedTime ? new Date(p.estimatedTime) : undefined,
+    })),
+  };
+
+  const revivedForecasts: WeatherForecast[] = (full.forecasts || []).map((f) => ({
+    ...f,
+    routePoint: {
+      ...f.routePoint,
+      estimatedTime: f.routePoint?.estimatedTime ? new Date(f.routePoint.estimatedTime) : undefined,
+    },
+  }));
+
+  let revivedSettings: AppSettings | undefined;
+  if (full.settings) {
+    const parsedStart = new Date(full.settings.startTime);
+    revivedSettings = {
+      ...full.settings,
+      startTime: isNaN(parsedStart.getTime())
+        ? new Date(Date.now() + 60 * 60 * 1000)
+        : parsedStart,
+      units: full.settings.units === 'imperial' ? 'imperial' : 'metric',
+      timezone: full.settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+  }
+
+  return {
+    route: revivedRoute,
+    forecasts: revivedForecasts,
+    settings: revivedSettings,
+  };
 }
 
 export function AtlasArchiveModal({
   isOpen,
   onClose,
   activeRoute,
+  units = 'metric',
   onLoadExpedition,
   onSaveCurrentRoute,
   isSavingCurrent = false,
@@ -74,7 +124,7 @@ export function AtlasArchiveModal({
       }
     } catch (err) {
       console.error('Failed to load expeditions from Atlas:', err);
-      toast.error('Could not retrieve expeditions from Atlas');
+      toast.error('Could not retrieve saved routes from archive');
     } finally {
       setIsLoading(false);
     }
@@ -86,31 +136,33 @@ export function AtlasArchiveModal({
     }
   }, [isOpen, fetchExpeditions]);
 
+  const handleArchiveAndRefresh = async () => {
+    if (!onSaveCurrentRoute) return;
+    await onSaveCurrentRoute();
+    await fetchExpeditions();
+  };
+
   const handleLoad = async (id: string, name: string) => {
     setLoadingExpeditionId(id);
     playTactileClick();
     try {
-      toast.loading(`Retrieving "${name}" from Atlas...`, { id: 'load-exp' });
+      toast.loading(`Loading "${name}"...`, { id: 'load-exp' });
       const res = await fetch(`/api/expeditions/${id}`);
       const data = await res.json();
       if (!res.ok || !data.success || !data.expedition) {
-        throw new Error(data.error || 'Failed to load expedition');
+        throw new Error(data.error || 'Failed to load saved route');
       }
 
       const full: FullSavedExpedition = data.expedition;
       playTelemetryChirp();
-      onLoadExpedition({
-        route: full.route,
-        forecasts: full.forecasts || [],
-        settings: full.settings,
-      });
+      onLoadExpedition(reviveExpeditionDates(full));
 
       toast.dismiss('load-exp');
-      toast.success(`Loaded "${full.name}" into workstation!`);
+      toast.success(`Loaded "${full.name}"`);
       onClose();
     } catch (err) {
       toast.dismiss('load-exp');
-      toast.error(err instanceof Error ? err.message : 'Error loading expedition');
+      toast.error(err instanceof Error ? err.message : 'Error loading saved route');
     } finally {
       setLoadingExpeditionId(null);
     }
@@ -118,7 +170,7 @@ export function AtlasArchiveModal({
 
   const handleDelete = async (id: string, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Are you sure you want to delete "${name}" from Atlas Archive?`)) {
+    if (!confirm(`Delete "${name}" from archive?`)) {
       return;
     }
     setDeletingId(id);
@@ -129,7 +181,7 @@ export function AtlasArchiveModal({
         throw new Error(data.error || 'Failed to delete');
       }
       setExpeditions((prev) => prev.filter((exp) => exp.id !== id));
-      toast.success(`Removed "${name}" from Atlas Archive`);
+      toast.success(`Removed "${name}" from archive`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed');
     } finally {
@@ -140,177 +192,183 @@ export function AtlasArchiveModal({
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md"
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div 
-        className="w-full max-w-2xl max-h-[85vh] bg-[#181410] border-2 border-[#453A2E] rounded-xl shadow-[0_30px_90px_rgba(0,0,0,0.95)] flex flex-col overflow-hidden text-[#F5F2EB] relative"
+      <div
+        className="w-full max-w-2xl max-h-[85vh] bg-[var(--bg)] border border-[var(--line-strong)] shadow-2xl flex flex-col overflow-hidden text-[var(--ink)] stage-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#453A2E] bg-[#1C1814]">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#82937D]/20 border border-[#82937D]/40 text-[#82937D]">
-              <Database className="h-5 w-5" />
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--line-strong)] bg-[var(--surface)]/60">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 bg-[var(--accent)]" />
+              <h2 className="font-mono text-[11px] font-medium tracking-[0.07em] uppercase text-[var(--ink)]">
+                Saved Route Archive
+              </h2>
+              <span className="font-mono text-[10px] px-1.5 py-0.5 border border-[var(--line-strong)] text-[var(--muted)] tabular-nums">
+                {expeditions.length} saved
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-mono text-sm font-bold tracking-wider uppercase text-[#F5F2EB]">
-                  ATLAS EXPEDITION ARCHIVE
-                </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#82937D]/20 text-[#82937D] border border-[#82937D]/40">
-                  {expeditions.length} SAVED
-                </span>
-              </div>
-              <p className="text-[11px] font-mono text-[#A89F91] mt-0.5">
-                MongoDB Atlas Cloud Persistence • Restore past routes & weather synthesis
-              </p>
-            </div>
+            <p className="text-[12px] text-[var(--muted)] mt-0.5">
+              Restore archived GPX tracks, settings, and weather snapshots
+            </p>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center border border-[var(--line-strong)]">
             <button
               type="button"
               onClick={fetchExpeditions}
               disabled={isLoading}
-              title="Refresh expeditions"
-              className="p-1.5 rounded-lg text-[#A89F91] hover:text-[#F5F2EB] hover:bg-[#28221B] transition-colors cursor-pointer"
+              title="Refresh archive"
+              className="h-8 w-8 inline-flex items-center justify-center text-[var(--ink-soft)] hover:text-[var(--ink)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
             >
-              <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin text-[#E5A93C]")} />
+              <RefreshCw className={cn('h-3.5 w-3.5', isLoading && 'animate-spin text-[var(--accent)]')} />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#A89F91] hover:text-[#e06c75] hover:bg-[#28221B] transition-colors cursor-pointer"
+              title="Close Archive"
+              className="h-8 w-8 inline-flex items-center justify-center border-l border-[var(--line)] text-[var(--ink-soft)] hover:text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Action Bar: Save active route if armed */}
+        {/* Save Active Route Bar */}
         {activeRoute && onSaveCurrentRoute && (
-          <div className="px-4 py-2.5 bg-[#1C1814]/70 border-b border-[#453A2E]/60 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-mono text-[#A89F91]">
-              <Sparkles className="h-3.5 w-3.5 text-[#E5A93C]" />
-              <span>Active Route: <strong className="text-[#F5F2EB]">{activeRoute.name}</strong> ({activeRoute.totalDistance.toFixed(1)} km)</span>
+          <div className="px-5 py-2.5 bg-[var(--surface)]/40 border-b border-[var(--line)] flex items-center justify-between gap-3">
+            <div className="text-[12px] text-[var(--muted)] truncate">
+              Active:{' '}
+              <strong className="text-[var(--ink)] font-medium">{activeRoute.name}</strong>{' '}
+              <span className="font-mono text-[11px]">
+                ({formatDistance(activeRoute.totalDistance, units)})
+              </span>
             </div>
 
             <button
               type="button"
-              onClick={onSaveCurrentRoute}
+              onClick={handleArchiveAndRefresh}
               disabled={isSavingCurrent}
-              className="px-3 py-1 rounded bg-[#E5A93C] hover:bg-[#c9922e] text-[#12100E] font-mono text-xs font-bold tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              className="mono-btn mono-btn-primary h-8 shrink-0"
             >
-              <Plus className="h-3 w-3" />
-              <span>{isSavingCurrent ? 'ARCHIVING...' : 'ARCHIVE ACTIVE ROUTE'}</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isSavingCurrent ? 'Saving…' : 'Save Current'}</span>
             </button>
           </div>
         )}
 
-        {/* Content List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+        {/* Saved Routes List */}
+        <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
           {isLoading && expeditions.length === 0 ? (
-            <div className="py-16 text-center text-[#A89F91] font-mono text-xs space-y-2">
-              <RefreshCw className="h-8 w-8 mx-auto animate-spin text-[#E5A93C]" />
-              <p>QUERYING MONGODB ATLAS ARCHIVE...</p>
+            <div className="py-16 text-center text-[var(--muted)] font-mono text-xs space-y-2.5">
+              <RefreshCw className="h-6 w-6 mx-auto animate-spin text-[var(--accent)]" />
+              <p className="uppercase tracking-[0.06em]">Loading archive…</p>
             </div>
           ) : expeditions.length === 0 ? (
-            <div className="py-16 text-center text-[#A89F91] font-mono text-xs space-y-3">
-              <Database className="h-10 w-10 mx-auto opacity-40 text-[#82937D]" />
-              <p className="text-sm text-[#F5F2EB] font-bold">NO EXPEDITIONS ARCHIVED YET</p>
-              <p className="max-w-sm mx-auto text-[11px] text-[#A89F91]">
-                Load or ingest a GPX route, synthesize weather forecasts, and click &ldquo;Archive&rdquo; to save it to MongoDB Atlas.
+            <div className="py-14 text-center border border-dashed border-[var(--line-strong)] p-6 space-y-2">
+              <Database className="h-7 w-7 mx-auto text-[var(--muted)] opacity-50" />
+              <p className="font-medium text-sm text-[var(--ink)]">No routes archived yet</p>
+              <p className="max-w-sm mx-auto text-[12.5px] text-[var(--muted)]">
+                Load a GPX route, generate its weather forecast, and click Save to store it here.
               </p>
             </div>
           ) : (
-            expeditions.map((exp) => {
-              const dateStr = new Date(exp.savedAt).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              });
+            <div className="border border-[var(--line-strong)] divide-y divide-[var(--line)]">
+              {expeditions.map((exp) => {
+                const rawTimestamp = exp.updatedAt || exp.createdAt || exp.savedAt;
+                const parsedDate = rawTimestamp ? new Date(rawTimestamp) : null;
+                const dateStr =
+                  parsedDate && !isNaN(parsedDate.getTime())
+                    ? parsedDate.toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : 'Recent';
 
-              const isItemLoading = loadingExpeditionId === exp.id;
-              const isItemDeleting = deletingId === exp.id;
+                const isItemLoading = loadingExpeditionId === exp.id;
+                const isItemDeleting = deletingId === exp.id;
 
-              return (
-                <div
-                  key={exp.id}
-                  onClick={() => handleLoad(exp.id, exp.name)}
-                  className={cn(
-                    "group p-3.5 rounded-lg bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] hover:border-[#E5A93C]/50 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3",
-                    isItemLoading && "opacity-75 pointer-events-none"
-                  )}
-                >
-                  <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-[#F5F2EB] group-hover:text-[#E5A93C] transition-colors truncate">
+                return (
+                  <div
+                    key={exp.id}
+                    onClick={() => handleLoad(exp.id, exp.name)}
+                    className={cn(
+                      'group px-4 py-3.5 bg-[var(--bg)] hover:bg-[var(--surface)] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+                      isItemLoading && 'opacity-65 pointer-events-none'
+                    )}
+                  >
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="text-[14px] font-medium text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors truncate">
                         {exp.name}
-                      </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-[var(--ink)]">
+                          <Mountain className="h-3 w-3 text-[var(--accent)]" />
+                          {formatDistance(exp.stats.totalDistance, units)}
+                          {exp.stats.totalElevationGain
+                            ? ` · +${formatElevation(exp.stats.totalElevationGain, units)}`
+                            : ''}
+                        </span>
+
+                        {exp.stats.minTemp !== undefined && exp.stats.maxTemp !== undefined && (
+                          <span className="inline-flex items-center gap-1">
+                            <Thermometer className="h-3 w-3" />
+                            {formatTemperature(exp.stats.minTemp, units)}–
+                            {formatTemperature(exp.stats.maxTemp, units)}
+                          </span>
+                        )}
+
+                        {exp.stats.maxWind !== undefined && exp.stats.maxWind > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <Wind className="h-3 w-3" />
+                            Max {formatWindSpeed(exp.stats.maxWind, units)}
+                          </span>
+                        )}
+
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {dateStr}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-[#A89F91]">
-                      <span className="flex items-center gap-1 text-[#F5F2EB]">
-                        <Mountain className="h-3 w-3 text-[#E5A93C]" />
-                        {exp.stats.totalDistance.toFixed(1)} km
-                        {exp.stats.totalElevationGain ? ` • +${Math.round(exp.stats.totalElevationGain)}m` : ''}
-                      </span>
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={(e) => handleDelete(exp.id, exp.name, e)}
+                        disabled={isItemDeleting}
+                        title="Delete archived route"
+                        className="h-8 w-8 inline-flex items-center justify-center border border-[var(--line-strong)] text-[var(--muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
 
-                      {exp.stats.minTemp !== undefined && exp.stats.maxTemp !== undefined && (
-                        <span className="flex items-center gap-1">
-                          <Thermometer className="h-3 w-3 text-red-400" />
-                          {exp.stats.minTemp}° to {exp.stats.maxTemp}°C
-                        </span>
-                      )}
-
-                      {exp.stats.maxWind !== undefined && (
-                        <span className="flex items-center gap-1">
-                          <Wind className="h-3 w-3 text-cyan-400" />
-                          Max {exp.stats.maxWind} m/s
-                        </span>
-                      )}
-
-                      <span className="flex items-center gap-1 text-[#A89F91]/70">
-                        <Calendar className="h-3 w-3" />
-                        {dateStr}
-                      </span>
+                      <button
+                        type="button"
+                        disabled={isItemLoading}
+                        className="mono-btn h-8 group-hover:bg-[var(--ink)] group-hover:text-[var(--bg)] group-hover:border-[var(--ink)]"
+                      >
+                        <span>{isItemLoading ? 'Loading…' : 'Load'}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={(e) => handleDelete(exp.id, exp.name, e)}
-                      disabled={isItemDeleting}
-                      title="Delete expedition"
-                      className="p-2 rounded bg-[#16120F] hover:bg-red-950/40 text-[#A89F91] hover:text-red-400 border border-[#453A2E] hover:border-red-900/60 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isItemLoading}
-                      className="px-3 py-1.5 rounded bg-[#28221B] group-hover:bg-[#E5A93C] text-[#A89F91] group-hover:text-[#12100E] border border-[#453A2E] group-hover:border-[#E5A93C] font-mono text-xs font-bold transition-all flex items-center gap-1.5"
-                    >
-                      <span>{isItemLoading ? 'LOADING...' : 'LOAD'}</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-[#1C1814] border-t border-[#453A2E] text-center font-mono text-[10px] text-[#A89F91]">
-          <span>STORAGE ENGINE: MONGODB ATLAS COLLECTION </span>
-          <code className="text-[#E5A93C] bg-[#12100E] px-1.5 py-0.5 rounded border border-[#453A2E]">saved_expeditions</code>
+        <div className="px-5 py-2.5 bg-[var(--surface)]/60 border-t border-[var(--line)] flex items-center justify-between font-mono text-[10px] text-[var(--muted)] uppercase tracking-[0.05em]">
+          <span>Storage: MongoDB Atlas</span>
+          <span>Collection: saved_expeditions</span>
         </div>
       </div>
     </div>

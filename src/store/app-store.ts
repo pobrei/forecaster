@@ -73,6 +73,7 @@ const defaultSettings: AppSettings = {
   forecastInterval: ROUTE_CONFIG.DEFAULT_INTERVAL,
   units: 'metric',
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  climbAdjusted: false,
 }
 
 // Create the store
@@ -225,9 +226,11 @@ export const useAppStore = create<AppState>()(
           merged.settings = { ...currentState.settings, ...merged.settings };
           if (merged.settings.startTime) {
             const parsedDate = new Date(merged.settings.startTime);
-            merged.settings.startTime = isNaN(parsedDate.getTime()) 
-              ? new Date(Date.now() + 60 * 60 * 1000) 
-              : parsedDate;
+            const isStalePast = !isNaN(parsedDate.getTime()) && parsedDate.getTime() < Date.now() - 60 * 60 * 1000;
+            merged.settings.startTime =
+              isNaN(parsedDate.getTime()) || isStalePast
+                ? new Date(Date.now() + 60 * 60 * 1000)
+                : parsedDate;
           }
         }
         return merged;

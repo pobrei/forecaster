@@ -167,7 +167,7 @@ export const UNITS = {
     ELEVATION: 'm',
     PRESSURE: 'hPa',
     PRECIPITATION: 'mm',
-    WIND_SPEED: 'm/s',
+    WIND_SPEED: 'km/h',
   },
   IMPERIAL: {
     TEMPERATURE: '°F',

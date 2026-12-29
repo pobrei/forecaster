@@ -20,6 +20,8 @@ export const CSP_DIRECTIVES = {
     'data:',
     'blob:',
     'https://openweathermap.org',
+    'https://server.arcgisonline.com',
+    'https://tile.opentopomap.org',
     'https://tile.openstreetmap.org',
     'https://*.tile.openstreetmap.org',
   ],
@@ -29,7 +31,13 @@ export const CSP_DIRECTIVES = {
   ],
   'connect-src': [
     "'self'",
+    'https://api.open-meteo.com',
     'https://api.openweathermap.org',
+    'https://api.weatherapi.com',
+    'https://server.arcgisonline.com',
+    'https://tile.opentopomap.org',
+    'https://filippsh.pages.dev',
+    'https://*.filippsh.pages.dev',
     'https://vercel.live',
     ...(env.NODE_ENV === 'development' ? ['ws://localhost:*', 'http://localhost:*'] : []),
   ],
@@ -37,7 +45,12 @@ export const CSP_DIRECTIVES = {
   'object-src': ["'none'"],
   'base-uri': ["'self'"],
   'form-action': ["'self'"],
-  'frame-ancestors': ["'none'"],
+  'frame-ancestors': [
+    "'self'",
+    'https://filippsh.pages.dev',
+    'https://*.filippsh.pages.dev',
+    ...(env.NODE_ENV === 'development' ? ['http://localhost:*', 'http://127.0.0.1:*'] : []),
+  ],
   'upgrade-insecure-requests': [],
 }
 
@@ -62,11 +75,9 @@ export function securityHeaders(_request: NextRequest) {
     response.headers.set('Content-Security-Policy', generateCSP())
   }
 
-  // Other security headers
-  response.headers.set('X-Frame-Options', 'DENY')
+  // Other security headers (embedding governed via CSP frame-ancestors)
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  response.headers.set('X-XSS-Protection', '1; mode=block')
   
   // HTTPS enforcement in production
   if (env.NODE_ENV === 'production') {
@@ -131,12 +142,15 @@ export function checkRateLimit(
   }
 }
 
-// Clean up expired rate limit entries
-setInterval(() => {
+// Clean up expired rate limit entries (unreffed so test/CLI processes exit cleanly)
+const rateLimitCleanupTimer = setInterval(() => {
   const now = Date.now()
   for (const [key, value] of rateLimitStore.entries()) {
     if (now > value.resetTime) {
       rateLimitStore.delete(key)
     }
   }
-}, 60000) // Clean up every minute
+}, 60000)
+if (typeof rateLimitCleanupTimer.unref === 'function') {
+  rateLimitCleanupTimer.unref()
+}

@@ -95,7 +95,7 @@ describe('Reports and Export Generators', () => {
     expect(html).toContain('Strong gusts expected');
   });
 
-  test('generateCSVReport creates valid CSV with headers and data rows', async () => {
+  test('generateCSVReport creates valid CSV with headers, km/h wind conversion, and data rows', async () => {
     const blob = generateCSVReport(mockRoute, mockForecasts, mockSettings);
     expect(blob).toBeInstanceOf(Blob);
     expect(blob.type).toContain('text/csv');
@@ -103,7 +103,20 @@ describe('Reports and Export Generators', () => {
     const csv = await blob.text();
     expect(csv).toContain('Distance (km),Latitude,Longitude');
     expect(csv).toContain('24.5');
+    // 5.0 m/s converted cleanly to 18.0 km/h
+    expect(csv).toContain('18.0');
     expect(csv).toContain('Strong gusts expected');
+  });
+
+  test('generateHTMLReport escapes untrusted route names against XSS', async () => {
+    const xssRoute: Route = {
+      ...mockRoute,
+      name: '<script>alert("xss")</script> Coastal & Ridge',
+    };
+    const blob = generateHTMLReport(xssRoute, mockForecasts, mockSettings);
+    const html = await blob.text();
+    expect(html).not.toContain('<script>alert("xss")</script>');
+    expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
   });
 
   test('generateGeoJSONReport creates valid GeoJSON FeatureCollection', async () => {

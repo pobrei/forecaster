@@ -1,21 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Bike, 
-  Footprints, 
-  Clock, 
-  Gauge, 
-  Sliders, 
-  Activity,
-  Plus,
-  Minus,
-  Timer,
-  Navigation
-} from 'lucide-react';
+import { Plus, Minus, Mountain } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppSettings, Route } from '@/types';
 import { ROUTE_CONFIG } from '@/lib/constants';
+import { calculateEstimatedDurationHours } from '@/lib/route-pacing';
+import { formatTime } from '@/lib/format';
 import { playTactileClick } from '@/lib/audio-fx';
 
 interface ActivityPacePresetsProps {
@@ -29,42 +20,33 @@ interface ActivityProfile {
   id: string;
   name: string;
   speedKmH: number;
-  icon: React.ReactNode;
-  description: string;
 }
 
 const ACTIVITY_PROFILES: ActivityProfile[] = [
-  {
-    id: 'hiking',
-    name: 'Alpine Hiking',
-    speedKmH: 4.5,
-    icon: <Footprints className="h-3.5 w-3.5" />,
-    description: 'Steep incline pack march',
-  },
-  {
-    id: 'running',
-    name: 'Trail Running',
-    speedKmH: 9.0,
-    icon: <Activity className="h-3.5 w-3.5" />,
-    description: 'Mountain trail pace',
-  },
-  {
-    id: 'gravel',
-    name: 'Gravel / MTB',
-    speedKmH: 15.0,
-    icon: <Bike className="h-3.5 w-3.5" />,
-    description: 'Off-road exploration',
-  },
-  {
-    id: 'road',
-    name: 'Road Cycling',
-    speedKmH: 26.0,
-    icon: <Bike className="h-3.5 w-3.5" />,
-    description: 'Paved endurance pace',
-  },
+  { id: 'hiking', name: 'Alpine Hiking', speedKmH: 4.5 },
+  { id: 'running', name: 'Trail Running', speedKmH: 9.0 },
+  { id: 'gravel', name: 'Gravel / MTB', speedKmH: 15.0 },
+  { id: 'road', name: 'Road Cycling', speedKmH: 26.0 },
 ];
 
-const INTERVAL_PRESETS = [2, 5, 10, 15, 25];
+const METRIC_INTERVAL_PRESETS = [
+  { label: '2k', km: 2 },
+  { label: '5k', km: 5 },
+  { label: '10k', km: 10 },
+  { label: '15k', km: 15 },
+  { label: '25k', km: 25 },
+];
+
+const IMPERIAL_INTERVAL_PRESETS = [
+  { label: '1mi', km: 2 },
+  { label: '3mi', km: 5 },
+  { label: '6mi', km: 10 },
+  { label: '10mi', km: 16 },
+  { label: '15mi', km: 24 },
+];
+
+const KM_TO_MI = 0.621371;
+const MI_TO_KM = 1.609344;
 
 export function ActivityPacePresets({
   settings,
@@ -72,369 +54,494 @@ export function ActivityPacePresets({
   route,
   className,
 }: ActivityPacePresetsProps) {
-  // Local input states for fluid typing without jumping cursor
-  const [speedInput, setSpeedInput] = useState<string>(settings.averageSpeed.toString());
-  const [intervalInput, setIntervalInput] = useState<string>(settings.forecastInterval.toString());
+  const isImperial = settings.units === 'imperial';
+  const speedUnit = isImperial ? 'mph' : 'km/h';
+  const distUnit = isImperial ? 'mi' : 'km';
 
-  // Sync local inputs when settings change from outside (e.g. preset click or props)
+  const toDisplaySpeed = (kmh: number) =>
+    isImperial ? Math.round(kmh * KM_TO_MI * 10) / 10 : Math.round(kmh * 10) / 10;
+  const toMetricSpeed = (val: number) =>
+    isImperial ? Math.round(val * MI_TO_KM * 10) / 10 : Math.round(val * 10) / 10;
+
+  const toDisplayInterval = (km: number) =>
+    isImperial ? Math.max(1, Math.round(km * KM_TO_MI)) : Math.round(km);
+  const toMetricInterval = (val: number) =>
+    isImperial ? Math.round(val * MI_TO_KM) : Math.round(val);
+
+  const [speedInput, setSpeedInput] = useState<string>(
+    toDisplaySpeed(settings.averageSpeed).toString()
+  );
+  const [intervalInput, setIntervalInput] = useState<string>(
+    toDisplayInterval(settings.forecastInterval).toString()
+  );
+  const [clientNow, setClientNow] = useState<Date | null>(null);
+
   useEffect(() => {
-    setSpeedInput(settings.averageSpeed.toString());
-  }, [settings.averageSpeed]);
+    setClientNow(new Date());
+  }, []);
 
   useEffect(() => {
-    setIntervalInput(settings.forecastInterval.toString());
-  }, [settings.forecastInterval]);
+    setSpeedInput(
+      (isImperial
+        ? Math.round(settings.averageSpeed * KM_TO_MI * 10) / 10
+        : Math.round(settings.averageSpeed * 10) / 10
+      ).toString()
+    );
+  }, [settings.averageSpeed, isImperial]);
 
-  const handleSelectProfile = (speed: number) => {
+  useEffect(() => {
+    setIntervalInput(
+      (isImperial
+        ? Math.max(1, Math.round(settings.forecastInterval * KM_TO_MI))
+        : Math.round(settings.forecastInterval)
+      ).toString()
+    );
+  }, [settings.forecastInterval, isImperial]);
+
+  const handleSelectProfile = (speedKmH: number) => {
     playTactileClick();
-    setSpeedInput(speed.toString());
-    onSettingsChange({
-      ...settings,
-      averageSpeed: speed,
-    });
+    setSpeedInput(toDisplaySpeed(speedKmH).toString());
+    onSettingsChange({ ...settings, averageSpeed: speedKmH });
   };
 
   const handleSpeedInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     setSpeedInput(raw);
     const val = parseFloat(raw);
-    if (!isNaN(val) && val >= ROUTE_CONFIG.MIN_SPEED && val <= ROUTE_CONFIG.MAX_SPEED) {
-      onSettingsChange({
-        ...settings,
-        averageSpeed: Math.round(val * 10) / 10,
-      });
+    if (!isNaN(val)) {
+      const kmh = toMetricSpeed(val);
+      if (kmh >= ROUTE_CONFIG.MIN_SPEED && kmh <= ROUTE_CONFIG.MAX_SPEED) {
+        onSettingsChange({ ...settings, averageSpeed: kmh });
+      }
     }
   };
 
   const handleSpeedBlur = () => {
     const val = parseFloat(speedInput);
-    if (isNaN(val) || val < ROUTE_CONFIG.MIN_SPEED) {
-      const clamped = ROUTE_CONFIG.MIN_SPEED;
-      setSpeedInput(clamped.toString());
-      onSettingsChange({ ...settings, averageSpeed: clamped });
-    } else if (val > ROUTE_CONFIG.MAX_SPEED) {
-      const clamped = ROUTE_CONFIG.MAX_SPEED;
-      setSpeedInput(clamped.toString());
-      onSettingsChange({ ...settings, averageSpeed: clamped });
-    } else {
-      const formatted = Math.round(val * 10) / 10;
-      setSpeedInput(formatted.toString());
-      onSettingsChange({ ...settings, averageSpeed: formatted });
-    }
+    const kmh = isNaN(val) ? ROUTE_CONFIG.MIN_SPEED : toMetricSpeed(val);
+    const clamped = Math.max(ROUTE_CONFIG.MIN_SPEED, Math.min(ROUTE_CONFIG.MAX_SPEED, kmh));
+    setSpeedInput(toDisplaySpeed(clamped).toString());
+    onSettingsChange({ ...settings, averageSpeed: clamped });
   };
 
-  const adjustSpeed = (delta: number) => {
+  const adjustSpeed = (deltaDisplay: number) => {
     playTactileClick();
-    const current = typeof settings.averageSpeed === 'number' ? settings.averageSpeed : ROUTE_CONFIG.DEFAULT_SPEED;
-    const next = Math.max(
-      ROUTE_CONFIG.MIN_SPEED,
-      Math.min(ROUTE_CONFIG.MAX_SPEED, Math.round((current + delta) * 10) / 10)
+    const currentDisplay = toDisplaySpeed(
+      typeof settings.averageSpeed === 'number' ? settings.averageSpeed : ROUTE_CONFIG.DEFAULT_SPEED
     );
-    setSpeedInput(next.toString());
-    onSettingsChange({ ...settings, averageSpeed: next });
+    const nextMetric = Math.max(
+      ROUTE_CONFIG.MIN_SPEED,
+      Math.min(ROUTE_CONFIG.MAX_SPEED, toMetricSpeed(currentDisplay + deltaDisplay))
+    );
+    setSpeedInput(toDisplaySpeed(nextMetric).toString());
+    onSettingsChange({ ...settings, averageSpeed: nextMetric });
   };
 
   const handleIntervalInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
     setIntervalInput(raw);
     const val = parseInt(raw, 10);
-    if (!isNaN(val) && val >= ROUTE_CONFIG.MIN_INTERVAL && val <= ROUTE_CONFIG.MAX_INTERVAL) {
-      onSettingsChange({
-        ...settings,
-        forecastInterval: val,
-      });
+    if (!isNaN(val)) {
+      const km = toMetricInterval(val);
+      if (km >= ROUTE_CONFIG.MIN_INTERVAL && km <= ROUTE_CONFIG.MAX_INTERVAL) {
+        onSettingsChange({ ...settings, forecastInterval: km });
+      }
     }
   };
 
   const handleIntervalBlur = () => {
     const val = parseInt(intervalInput, 10);
-    if (isNaN(val) || val < ROUTE_CONFIG.MIN_INTERVAL) {
-      const clamped = ROUTE_CONFIG.MIN_INTERVAL;
-      setIntervalInput(clamped.toString());
-      onSettingsChange({ ...settings, forecastInterval: clamped });
-    } else if (val > ROUTE_CONFIG.MAX_INTERVAL) {
-      const clamped = ROUTE_CONFIG.MAX_INTERVAL;
-      setIntervalInput(clamped.toString());
-      onSettingsChange({ ...settings, forecastInterval: clamped });
-    } else {
-      setIntervalInput(val.toString());
-      onSettingsChange({ ...settings, forecastInterval: val });
-    }
+    const km = isNaN(val) ? ROUTE_CONFIG.MIN_INTERVAL : toMetricInterval(val);
+    const clamped = Math.max(ROUTE_CONFIG.MIN_INTERVAL, Math.min(ROUTE_CONFIG.MAX_INTERVAL, km));
+    setIntervalInput(toDisplayInterval(clamped).toString());
+    onSettingsChange({ ...settings, forecastInterval: clamped });
   };
 
-  const adjustInterval = (delta: number) => {
+  const adjustInterval = (deltaDisplay: number) => {
     playTactileClick();
-    const current = typeof settings.forecastInterval === 'number' ? settings.forecastInterval : ROUTE_CONFIG.DEFAULT_INTERVAL;
-    const next = Math.max(
-      ROUTE_CONFIG.MIN_INTERVAL,
-      Math.min(ROUTE_CONFIG.MAX_INTERVAL, current + delta)
+    const currentDisplay = toDisplayInterval(
+      typeof settings.forecastInterval === 'number'
+        ? settings.forecastInterval
+        : ROUTE_CONFIG.DEFAULT_INTERVAL
     );
-    setIntervalInput(next.toString());
-    onSettingsChange({ ...settings, forecastInterval: next });
+    const nextKm = Math.max(
+      ROUTE_CONFIG.MIN_INTERVAL,
+      Math.min(ROUTE_CONFIG.MAX_INTERVAL, toMetricInterval(currentDisplay + deltaDisplay))
+    );
+    setIntervalInput(toDisplayInterval(nextKm).toString());
+    onSettingsChange({ ...settings, forecastInterval: nextKm });
   };
 
-  const handleSelectInterval = (interval: number) => {
+  const handleSelectInterval = (intervalKm: number) => {
     playTactileClick();
-    setIntervalInput(interval.toString());
-    onSettingsChange({
-      ...settings,
-      forecastInterval: interval,
-    });
+    setIntervalInput(toDisplayInterval(intervalKm).toString());
+    onSettingsChange({ ...settings, forecastInterval: intervalKm });
   };
 
   const handleStartTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    const d = new Date(val);
+    const d = new Date(e.target.value);
     if (!isNaN(d.getTime())) {
-      onSettingsChange({
-        ...settings,
-        startTime: d,
-      });
+      onSettingsChange({ ...settings, startTime: d });
     }
   };
 
   const handleSetCurrentTime = () => {
     playTactileClick();
-    onSettingsChange({
-      ...settings,
-      startTime: new Date(),
-    });
+    const now = new Date();
+    setClientNow(now);
+    onSettingsChange({ ...settings, startTime: now });
+  };
+
+  const buildPresetDate = (daysAhead: number, hour: number, minute = 0): Date => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    d.setHours(hour, minute, 0, 0);
+    return d;
+  };
+
+  // Next Saturday (or Sunday if today is already Saturday) at 08:00 local
+  const getWeekendDaysAhead = (refDate: Date): { days: number; label: string } => {
+    const day = refDate.getDay(); // 0=Sun .. 6=Sat
+    if (day === 6) return { days: 1, label: 'Sun 08:00' };
+    const daysToSat = (6 - day + 7) % 7 || 7;
+    return { days: daysToSat, label: 'Sat 08:00' };
+  };
+
+  const weekendMeta = clientNow
+    ? getWeekendDaysAhead(clientNow)
+    : { days: 1, label: 'Sat 08:00' };
+
+  const departurePresets = [
+    { id: 'tmrw-7', label: 'Tmrw 07:00', days: 1, hour: 7 },
+    { id: 'tmrw-8', label: 'Tmrw 08:00', days: 1, hour: 8 },
+    { id: 'tmrw-10', label: 'Tmrw 10:00', days: 1, hour: 10 },
+    { id: 'weekend-8', label: weekendMeta.label, days: weekendMeta.days, hour: 8 },
+  ];
+
+  const handleSelectDeparturePreset = (daysAhead: number, hour: number) => {
+    playTactileClick();
+    const now = new Date();
+    setClientNow(now);
+    onSettingsChange({ ...settings, startTime: buildPresetDate(daysAhead, hour, 0) });
+  };
+
+  const handleAdjustStartMinutes = (deltaMinutes: number) => {
+    playTactileClick();
+    const current = new Date(settings.startTime);
+    const baseMs = isNaN(current.getTime()) ? Date.now() : current.getTime();
+    const nowMs = Date.now();
+    const maxFutureMs = nowMs + 14 * 24 * 60 * 60 * 1000;
+    const nextMs = Math.max(nowMs - 60 * 60 * 1000, Math.min(maxFutureMs, baseMs + deltaMinutes * 60 * 1000));
+    onSettingsChange({ ...settings, startTime: new Date(nextMs) });
+  };
+
+  const isDeparturePresetActive = (daysAhead: number, hour: number): boolean => {
+    if (!clientNow) return false;
+    const current = new Date(settings.startTime);
+    if (isNaN(current.getTime())) return false;
+    const target = new Date(clientNow);
+    target.setDate(target.getDate() + daysAhead);
+    return (
+      current.getFullYear() === target.getFullYear() &&
+      current.getMonth() === target.getMonth() &&
+      current.getDate() === target.getDate() &&
+      current.getHours() === hour &&
+      current.getMinutes() === 0
+    );
+  };
+
+  const handleToggleClimbAdjusted = () => {
+    playTactileClick();
+    onSettingsChange({ ...settings, climbAdjusted: !settings.climbAdjusted });
   };
 
   const toLocalDateTimeString = (date: Date): string => {
     const pad = (n: number) => String(n).padStart(2, '0');
-    const yyyy = date.getFullYear();
-    const mm = pad(date.getMonth() + 1);
-    const dd = pad(date.getDate());
-    const hh = pad(date.getHours());
-    const min = pad(date.getMinutes());
-    return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
 
-  // Route telemetry preview calculations
   let estimatedDurationStr = '';
+  let estimatedFinishStr = '';
   let estimatedPointsCount = 0;
   if (route && route.totalDistance > 0 && settings.averageSpeed > 0) {
-    const totalHours = route.totalDistance / settings.averageSpeed;
+    const totalHours = calculateEstimatedDurationHours(
+      route.totalDistance,
+      settings.averageSpeed,
+      route.totalElevationGain || 0,
+      Boolean(settings.climbAdjusted)
+    );
     const h = Math.floor(totalHours);
     const m = Math.round((totalHours - h) * 60);
     estimatedDurationStr = h > 0 ? `${h}h ${m.toString().padStart(2, '0')}m` : `${m}m`;
-    estimatedPointsCount = Math.max(2, Math.floor(route.totalDistance / settings.forecastInterval) + 1);
+    const finishDate = new Date(new Date(settings.startTime).getTime() + totalHours * 3600 * 1000);
+    estimatedFinishStr = formatTime(finishDate);
+    estimatedPointsCount = Math.max(
+      2,
+      Math.floor(route.totalDistance / settings.forecastInterval) + 1
+    );
   }
 
   const matchingProfile = ACTIVITY_PROFILES.find(
     (p) => Math.abs(settings.averageSpeed - p.speedKmH) < 0.1
   );
 
-  return (
-    <div className={cn("space-y-3", className)}>
-      {/* Header with Title & Live Readout */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#A89F91]">
-          <Gauge className="h-3.5 w-3.5 text-[#E5A93C]" />
-          <span>SPEED & ROUTE SAMPLING</span>
-        </div>
+  const intervalPresets = isImperial ? IMPERIAL_INTERVAL_PRESETS : METRIC_INTERVAL_PRESETS;
 
-        <div className="flex items-center gap-1.5 font-mono text-[10px]">
-          <span className="text-[#E5A93C] font-bold bg-[#E5A93C]/10 border border-[#E5A93C]/30 px-1.5 py-0.5 rounded">
-            {settings.averageSpeed} km/h
-          </span>
-          <span className="text-[#82937D] font-bold bg-[#82937D]/15 border border-[#82937D]/40 px-1.5 py-0.5 rounded">
-            {settings.forecastInterval} km
-          </span>
-        </div>
+  return (
+    <div className={cn('space-y-3', className)}>
+      {/* Header */}
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink)]">
+          <span className="text-[var(--accent)] mr-2">02</span>
+          Pacing &amp; Departure
+        </h2>
+        <span className="font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
+          {toDisplaySpeed(settings.averageSpeed)} {speedUnit} ·{' '}
+          {toDisplayInterval(settings.forecastInterval)} {distUnit}
+        </span>
       </div>
 
-      {/* Activity Profile Presets Grid */}
+      {/* Activity Profile Grid */}
       <div className="grid grid-cols-2 gap-1.5">
         {ACTIVITY_PROFILES.map((profile) => {
           const isSelected = matchingProfile?.id === profile.id;
-
           return (
             <button
               key={profile.id}
               type="button"
               onClick={() => handleSelectProfile(profile.speedKmH)}
               className={cn(
-                "p-2 rounded-xl border text-left transition-all duration-200 cursor-pointer select-none flex items-center gap-2",
+                'px-2.5 py-2 border text-left transition-colors cursor-pointer flex items-baseline justify-between gap-2',
                 isSelected
-                  ? "bg-[#E5A93C]/15 border-[#E5A93C] text-[#E5A93C] shadow-xs"
-                  : "bg-[#1c1814]/70 border-[#453A2E] hover:border-[#E5A93C]/50 text-[#A89F91] hover:text-[#F5F2EB]"
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+                  : 'border-[var(--line-strong)] bg-transparent text-[var(--ink)] hover:border-[var(--ink)] hover:bg-[var(--surface)]'
               )}
             >
-              <div
+              <span className="text-[12.5px] font-medium truncate">{profile.name}</span>
+              <span
                 className={cn(
-                  "p-1.5 rounded-lg border shrink-0",
-                  isSelected
-                    ? "bg-[#E5A93C]/20 border-[#E5A93C]/40 text-[#E5A93C]"
-                    : "bg-[#28221B] border-[#453A2E] text-[#A89F91]"
+                  'font-mono text-[10.5px] shrink-0 tabular-nums',
+                  isSelected ? 'text-[var(--bg)]/80' : 'text-[var(--muted)]'
                 )}
               >
-                {profile.icon}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold text-xs text-[#F5F2EB] truncate">
-                  {profile.name}
-                </div>
-                <div className="font-mono text-[10px] text-[#A89F91]">
-                  {profile.speedKmH} km/h
-                </div>
-              </div>
+                {toDisplaySpeed(profile.speedKmH)} {speedUnit}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Manual Input Controls: Speed & Interval */}
-      <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
-        {/* Manual Speed Input with Steppers */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-[10px] text-[#A89F91] uppercase flex items-center gap-1">
-              <Gauge className="h-3 w-3 text-[#E5A93C]" />
-              <span>SPEED</span>
+      {/* Speed & Interval Inputs */}
+      <div className="grid grid-cols-2 gap-2.5 font-mono">
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between">
+            <label
+              htmlFor="forecaster-speed-input"
+              className="text-[10px] uppercase tracking-[0.05em] text-[var(--muted)]"
+            >
+              Speed
             </label>
-            <span className="text-[9px] text-[#A89F91]/70">1–100 km/h</span>
+            <span className="text-[9.5px] text-[var(--muted)]">{speedUnit}</span>
           </div>
 
-          <div className="flex items-center bg-[#16120F] border border-[#453A2E] rounded-lg overflow-hidden focus-within:border-[#E5A93C]/70 transition-colors">
+          <div className="flex items-center border border-[var(--line-strong)] bg-[var(--bg)] focus-within:border-[var(--ink)] transition-colors">
             <button
               type="button"
               onClick={() => adjustSpeed(-0.5)}
-              className="px-2 py-1.5 text-[#A89F91] hover:text-[#F5F2EB] hover:bg-[#28221B] transition-colors cursor-pointer border-r border-[#453A2E]"
-              title="Decrease speed by 0.5 km/h"
+              className="h-8 w-7 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border-r border-[var(--line)] transition-colors cursor-pointer"
+              title={`Decrease speed by 0.5 ${speedUnit}`}
             >
               <Minus className="h-3 w-3" />
             </button>
             <input
+              id="forecaster-speed-input"
+              name="averageSpeed"
               type="number"
-              min={ROUTE_CONFIG.MIN_SPEED}
-              max={ROUTE_CONFIG.MAX_SPEED}
-              step="0.5"
+              min={toDisplaySpeed(ROUTE_CONFIG.MIN_SPEED)}
+              max={toDisplaySpeed(ROUTE_CONFIG.MAX_SPEED)}
+              step="0.1"
               value={speedInput}
               onChange={handleSpeedInputChange}
               onBlur={handleSpeedBlur}
-              className="w-full bg-transparent text-center font-mono text-xs font-bold text-[#E5A93C] focus:outline-none py-1.5 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="w-full h-8 bg-transparent text-center font-mono text-[12px] font-medium text-[var(--ink)] tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <button
               type="button"
               onClick={() => adjustSpeed(0.5)}
-              className="px-2 py-1.5 text-[#A89F91] hover:text-[#F5F2EB] hover:bg-[#28221B] transition-colors cursor-pointer border-l border-[#453A2E]"
-              title="Increase speed by 0.5 km/h"
+              className="h-8 w-7 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border-l border-[var(--line)] transition-colors cursor-pointer"
+              title={`Increase speed by 0.5 ${speedUnit}`}
             >
               <Plus className="h-3 w-3" />
             </button>
-            <span className="pr-2 font-mono text-[10px] text-[#A89F91] select-none">
-              km/h
-            </span>
           </div>
         </div>
 
-        {/* Manual Interval Input with Steppers */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-[10px] text-[#A89F91] uppercase flex items-center gap-1">
-              <Sliders className="h-3 w-3 text-[#82937D]" />
-              <span>INTERVAL</span>
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between">
+            <label
+              htmlFor="forecaster-interval-input"
+              className="text-[10px] uppercase tracking-[0.05em] text-[var(--muted)]"
+            >
+              Sample Step
             </label>
-            <span className="text-[9px] text-[#A89F91]/70">1–50 km</span>
+            <span className="text-[9.5px] text-[var(--muted)]">{distUnit}</span>
           </div>
 
-          <div className="flex items-center bg-[#16120F] border border-[#453A2E] rounded-lg overflow-hidden focus-within:border-[#82937D]/70 transition-colors">
+          <div className="flex items-center border border-[var(--line-strong)] bg-[var(--bg)] focus-within:border-[var(--ink)] transition-colors">
             <button
               type="button"
               onClick={() => adjustInterval(-1)}
-              className="px-2 py-1.5 text-[#A89F91] hover:text-[#F5F2EB] hover:bg-[#28221B] transition-colors cursor-pointer border-r border-[#453A2E]"
-              title="Decrease interval by 1 km"
+              className="h-8 w-7 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border-r border-[var(--line)] transition-colors cursor-pointer"
+              title={`Decrease interval by 1 ${distUnit}`}
             >
               <Minus className="h-3 w-3" />
             </button>
             <input
+              id="forecaster-interval-input"
+              name="forecastInterval"
               type="number"
-              min={ROUTE_CONFIG.MIN_INTERVAL}
-              max={ROUTE_CONFIG.MAX_INTERVAL}
+              min={toDisplayInterval(ROUTE_CONFIG.MIN_INTERVAL)}
+              max={toDisplayInterval(ROUTE_CONFIG.MAX_INTERVAL)}
               step="1"
               value={intervalInput}
               onChange={handleIntervalInputChange}
               onBlur={handleIntervalBlur}
-              className="w-full bg-transparent text-center font-mono text-xs font-bold text-[#82937D] focus:outline-none py-1.5 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="w-full h-8 bg-transparent text-center font-mono text-[12px] font-medium text-[var(--ink)] tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <button
               type="button"
               onClick={() => adjustInterval(1)}
-              className="px-2 py-1.5 text-[#A89F91] hover:text-[#F5F2EB] hover:bg-[#28221B] transition-colors cursor-pointer border-l border-[#453A2E]"
-              title="Increase interval by 1 km"
+              className="h-8 w-7 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface)] border-l border-[var(--line)] transition-colors cursor-pointer"
+              title={`Increase interval by 1 ${distUnit}`}
             >
               <Plus className="h-3 w-3" />
             </button>
-            <span className="pr-2 font-mono text-[10px] text-[#A89F91] select-none">
-              km
-            </span>
           </div>
         </div>
       </div>
 
-      {/* Quick Interval Preset Pills */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-[10px] text-[#A89F91] font-mono">
-          <span>QUICK INTERVAL PRESETS</span>
-        </div>
-        <div className="flex items-center gap-1">
-          {INTERVAL_PRESETS.map((interval) => (
-            <button
-              key={interval}
-              type="button"
-              onClick={() => handleSelectInterval(interval)}
-              className={cn(
-                "flex-1 py-1 rounded-md border text-[11px] font-mono transition-colors cursor-pointer text-center",
-                settings.forecastInterval === interval
-                  ? "bg-[#82937D]/20 border-[#82937D] text-[#82937D] font-bold"
-                  : "bg-[#16120F] border-[#453A2E] text-[#A89F91] hover:text-[#F5F2EB]"
-              )}
-            >
-              {interval}k
-            </button>
-          ))}
-        </div>
+      {/* Quick Interval Pills */}
+      <div className="flex items-center gap-1">
+        {intervalPresets.map((preset) => (
+          <button
+            key={preset.label}
+            type="button"
+            onClick={() => handleSelectInterval(preset.km)}
+            className={cn(
+              'flex-1 h-7 border font-mono text-[10.5px] transition-colors cursor-pointer tabular-nums',
+              settings.forecastInterval === preset.km
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] font-medium'
+                : 'border-[var(--line-strong)] bg-transparent text-[var(--ink-soft)] hover:border-[var(--ink)] hover:text-[var(--ink)]'
+            )}
+          >
+            {preset.label}
+          </button>
+        ))}
       </div>
 
-      {/* Start Time Picker */}
-      <div className="space-y-1 pt-1 font-mono text-xs">
-        <div className="flex items-center justify-between">
-          <label className="text-[10px] text-[#A89F91] uppercase flex items-center gap-1">
-            <Clock className="h-3 w-3 text-[#E5A93C]" />
-            <span>START TIME (LOCAL)</span>
-          </label>
-          <button
-            type="button"
-            onClick={handleSetCurrentTime}
-            className="text-[9px] text-[#E5A93C] hover:text-[#d4962b] uppercase tracking-wider underline cursor-pointer"
+      {/* Departure Time */}
+      <div className="space-y-1.5 font-mono">
+        <div className="flex items-baseline justify-between gap-2">
+          <label
+            htmlFor="forecaster-start-time-input"
+            className="text-[10px] uppercase tracking-[0.05em] text-[var(--muted)]"
           >
-            Set Now
-          </button>
+            Departure (Local)
+          </label>
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.05em]">
+            <button
+              type="button"
+              onClick={() => handleAdjustStartMinutes(-30)}
+              title="Move departure 30 minutes earlier"
+              className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              -30m
+            </button>
+            <button
+              type="button"
+              onClick={() => handleAdjustStartMinutes(30)}
+              title="Move departure 30 minutes later"
+              className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              +30m
+            </button>
+            <span className="text-[var(--line-strong)]">·</span>
+            <button
+              type="button"
+              onClick={handleSetCurrentTime}
+              className="text-[var(--accent)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              Now
+            </button>
+          </div>
         </div>
+
+        {/* Quick 1-click departure presets */}
+        <div className="grid grid-cols-4 gap-1">
+          {departurePresets.map((preset) => {
+            const active = isDeparturePresetActive(preset.days, preset.hour);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleSelectDeparturePreset(preset.days, preset.hour)}
+                className={cn(
+                  'h-7 px-1 border font-mono text-[9.5px] tracking-[0.02em] transition-colors cursor-pointer tabular-nums whitespace-nowrap',
+                  active
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] font-medium'
+                    : 'border-[var(--line-strong)] bg-transparent text-[var(--ink-soft)] hover:border-[var(--ink)] hover:text-[var(--ink)]'
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
         <input
+          id="forecaster-start-time-input"
+          name="startTime"
           type="datetime-local"
           value={toLocalDateTimeString(new Date(settings.startTime))}
           onChange={handleStartTimeChange}
-          className="w-full bg-[#16120F] border border-[#453A2E] rounded-lg px-2.5 py-1.5 text-[#F5F2EB] text-xs focus:outline-none focus:border-[#E5A93C]"
+          className="w-full h-8 bg-[var(--bg)] border border-[var(--line-strong)] focus:border-[var(--ink)] px-2.5 text-[var(--ink)] text-[11.5px] font-mono focus:outline-none transition-colors"
         />
       </div>
 
-      {/* Live Route Pacing Telemetry Strip */}
+      {/* Grade-Adjusted Climbing ETA Switch */}
+      <button
+        type="button"
+        onClick={handleToggleClimbAdjusted}
+        aria-pressed={Boolean(settings.climbAdjusted)}
+        className={cn(
+          'w-full h-8 px-2.5 border font-mono text-[10.5px] uppercase tracking-[0.04em] flex items-center justify-between transition-colors cursor-pointer',
+          settings.climbAdjusted
+            ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--ink)]'
+            : 'border-[var(--line-strong)] text-[var(--ink-soft)] hover:border-[var(--ink)] hover:text-[var(--ink)]'
+        )}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Mountain className={cn('h-3.5 w-3.5', settings.climbAdjusted && 'text-[var(--accent)]')} />
+          <span>Grade-Adjusted ETA</span>
+        </span>
+        <span
+          className={cn(
+            'text-[10px] font-medium',
+            settings.climbAdjusted ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+          )}
+        >
+          {settings.climbAdjusted ? 'ON' : 'FLAT'}
+        </span>
+      </button>
+
+      {/* Pacing Readout Strip */}
       {route && route.totalDistance > 0 && (
-        <div className="p-2 rounded-lg bg-[#16120F]/90 border border-[#453A2E] flex items-center justify-between font-mono text-[10px] text-[#A89F91]">
-          <div className="flex items-center gap-1.5">
-            <Timer className="h-3 w-3 text-[#E5A93C]" />
-            <span>EST. TIME:</span>
-            <span className="text-[#E5A93C] font-bold">{estimatedDurationStr}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Navigation className="h-3 w-3 text-[#82937D]" />
-            <span>SAMPLES:</span>
-            <span className="text-[#82937D] font-bold">{estimatedPointsCount} points</span>
-          </div>
+        <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
+          <span>
+            ETA <strong className="text-[var(--ink)] font-medium">{estimatedDurationStr}</strong>
+            {estimatedFinishStr ? ` · Finish ${estimatedFinishStr}` : ''}
+          </span>
+          <strong className="text-[var(--ink)] font-medium">{estimatedPointsCount} points</strong>
         </div>
       )}
     </div>

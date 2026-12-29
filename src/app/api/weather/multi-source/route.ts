@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { fetchMultiSourceForecasts, getAvailableProviders } from '@/lib/multi-source-weather';
 import { sampleRoutePoints } from '@/lib/gpx-parser';
+import { computeRoutePointTimestamps, downsamplePointsEvenly } from '@/lib/route-pacing';
 import { RoutePoint } from '@/types';
 import { WeatherProviderId, ModelDivergenceAlert } from '@/types/weather-sources';
 import { ROUTE_CONFIG } from '@/lib/constants';
@@ -45,13 +46,14 @@ export async function POST(request: NextRequest) {
     const cacheKey = createHash('sha256')
       .update(JSON.stringify({
         routeName: route.name,
-        distance: Math.round(route.distance * 10) / 10,
-        elevationGain: Math.round(route.elevationGain || 0),
+        totalDistance: Math.round((route.totalDistance ?? 0) * 10) / 10,
+        totalElevationGain: Math.round(route.totalElevationGain ?? 0),
         pointsCount: route.points.length,
         firstCoord: [startPoint.lat.toFixed(4), startPoint.lon.toFixed(4)],
         lastCoord: [endPoint.lat.toFixed(4), endPoint.lon.toFixed(4)],
         interval: finalSettings.forecastInterval,
         speed: finalSettings.averageSpeed,
+        climbAdjusted: Boolean(finalSettings.climbAdjusted),
         timeSlot,
         sources: [...requestedSources].sort(),
         hasCustomKeys: !!customKeys && Object.keys(customKeys).length > 0,
@@ -81,20 +83,20 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Sample route points
+    // Sample route points and compute accurate timestamps
     const sampledPoints = sampleRoutePoints(route, finalSettings.forecastInterval);
+    const pointsWithTime: RoutePoint[] = computeRoutePointTimestamps(
+      route,
+      sampledPoints,
+      {
+        startTime: new Date(finalSettings.startTime),
+        averageSpeed: finalSettings.averageSpeed,
+        climbAdjusted: Boolean(finalSettings.climbAdjusted),
+      }
+    );
 
-    // Add estimated times
-    const pointsWithTime: RoutePoint[] = sampledPoints.map(point => ({
-      ...point,
-      estimatedTime: new Date(
-        new Date(finalSettings.startTime).getTime() +
-        (point.distance / finalSettings.averageSpeed) * 60 * 60 * 1000
-      )
-    }));
-
-    // Limit points for multi-source for responsiveness and rate limits
-    const limitedPoints = pointsWithTime.slice(0, 45);
+    // Evenly downsample very long routes (preserving start & finish!) instead of truncating the tail
+    const limitedPoints = downsamplePointsEvenly(pointsWithTime, 45);
 
     // Fetch from multiple sources & models
     const forecasts = await fetchMultiSourceForecasts(limitedPoints, requestedSources, customKeys);

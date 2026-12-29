@@ -1,15 +1,11 @@
 "use client";
 
 import React from 'react';
-import { 
-  Layers, 
-  Check, 
-  Star 
-} from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { 
-  WeatherProviderId, 
-  WeatherSourcePreferences 
+import {
+  WeatherProviderId,
+  WeatherSourcePreferences,
 } from '@/types/weather-sources';
 import { playTactileClick } from '@/lib/audio-fx';
 import { toast } from 'sonner';
@@ -21,77 +17,19 @@ interface ModelSelectorMatrixProps {
   className?: string;
 }
 
-// Curated list of primary meteorological supercomputing models
 const SUPPORTED_MODELS: Array<{
   id: WeatherProviderId;
   name: string;
   agency: string;
-  category: 'Global Ensemble' | 'High-Res Regional' | 'Operational Global';
-  flag: string;
   resolution: string;
   color: string;
-  description: string;
 }> = [
-  {
-    id: 'open-meteo',
-    name: 'Best Match',
-    agency: 'Open-Meteo Ensemble',
-    category: 'Global Ensemble',
-    flag: '🌐',
-    resolution: '1-11 km',
-    color: '#10b981', // emerald
-    description: 'Blended optimal ensemble combining ECMWF, GFS, ICON, and local radars',
-  },
-  {
-    id: 'ecmwf',
-    name: 'ECMWF IFS',
-    agency: 'Reading, UK (Europe)',
-    category: 'Operational Global',
-    flag: '🇪🇺',
-    resolution: '9 km',
-    color: '#3b82f6', // blue
-    description: 'Gold standard European numerical weather prediction model',
-  },
-  {
-    id: 'gfs',
-    name: 'NOAA GFS',
-    agency: 'NCEP, USA',
-    category: 'Operational Global',
-    flag: '🇺🇸',
-    resolution: '13-25 km',
-    color: '#f59e0b', // amber
-    description: 'United States flagship global atmospheric forecast system',
-  },
-  {
-    id: 'icon',
-    name: 'DWD ICON',
-    agency: 'Offenbach, Germany',
-    category: 'High-Res Regional',
-    flag: '🇩🇪',
-    resolution: '7-13 km',
-    color: '#8b5cf6', // purple
-    description: 'Non-hydrostatic global model with precision alpine valley resolution',
-  },
-  {
-    id: 'meteofrance',
-    name: 'Météo-France',
-    agency: 'AROME / ARPEGE',
-    category: 'High-Res Regional',
-    flag: '🇫🇷',
-    resolution: '2.5 km',
-    color: '#ec4899', // pink
-    description: 'Ultra-high resolution convective scale model for mountainous terrain',
-  },
-  {
-    id: 'gem',
-    name: 'GEM Regional',
-    agency: 'CMC Canada',
-    category: 'Global Ensemble',
-    flag: '🇨🇦',
-    resolution: '15 km',
-    color: '#06b6d4', // cyan
-    description: 'Environment Canada global environmental multiscale prediction system',
-  },
+  { id: 'open-meteo', name: 'Best Match', agency: 'Open-Meteo', resolution: '1–11 km', color: '#1f7a4c' },
+  { id: 'ecmwf', name: 'ECMWF IFS', agency: 'Europe', resolution: '9 km', color: '#2663a6' },
+  { id: 'gfs', name: 'NOAA GFS', agency: 'USA', resolution: '13–25 km', color: '#b45309' },
+  { id: 'icon', name: 'DWD ICON', agency: 'Germany', resolution: '7–13 km', color: '#6d28d9' },
+  { id: 'meteofrance', name: 'Météo-France', agency: 'AROME', resolution: '2.5 km', color: '#be185d' },
+  { id: 'gem', name: 'CMC GEM', agency: 'Canada', resolution: '15 km', color: '#0e7490' },
 ];
 
 export function ModelSelectorMatrix({
@@ -100,31 +38,28 @@ export function ModelSelectorMatrix({
   isLoading: _isLoading = false,
   className,
 }: ModelSelectorMatrixProps) {
-
   const handleToggleModel = (id: WeatherProviderId, e?: React.MouseEvent) => {
     e?.stopPropagation();
     playTactileClick();
 
     const isEnabled = preferences.enabledSources.includes(id);
-    let newEnabled: WeatherProviderId[];
-
     if (isEnabled) {
       if (preferences.enabledSources.length <= 1) {
-        toast.info('At least one meteorological model must remain enabled');
+        toast.info('Keep at least one model enabled');
         return;
       }
-      newEnabled = preferences.enabledSources.filter((m) => m !== id);
-      const newPrimary = preferences.primarySource === id ? newEnabled[0] : preferences.primarySource;
+      const newEnabled = preferences.enabledSources.filter((m) => m !== id);
+      const newPrimary =
+        preferences.primarySource === id ? newEnabled[0] : preferences.primarySource;
       onPreferencesChange({
         ...preferences,
         enabledSources: newEnabled,
         primarySource: newPrimary,
       });
     } else {
-      newEnabled = [...preferences.enabledSources, id];
       onPreferencesChange({
         ...preferences,
-        enabledSources: newEnabled,
+        enabledSources: [...preferences.enabledSources, id],
       });
     }
   };
@@ -135,81 +70,63 @@ export function ModelSelectorMatrix({
     const newEnabled = preferences.enabledSources.includes(id)
       ? preferences.enabledSources
       : [...preferences.enabledSources, id];
-    
+
     onPreferencesChange({
       ...preferences,
       primarySource: id,
       enabledSources: newEnabled,
     });
-    toast.success(`Set ${id.toUpperCase()} as primary forecast baseline`);
+    const label = SUPPORTED_MODELS.find((m) => m.id === id)?.name || id;
+    toast.success(`Baseline set to ${label}`, { duration: 1500 });
   };
 
   const handleModeChange = (mode: 'single' | 'comparison' | 'consensus') => {
     playTactileClick();
-    onPreferencesChange({
-      ...preferences,
-      comparisonMode: mode,
-    });
+    onPreferencesChange({ ...preferences, comparisonMode: mode });
   };
 
   return (
-    <div className={cn("space-y-2.5", className)}>
-      {/* Header with Active Model Counter & Mode */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#A89F91]">
-          <Layers className="h-3.5 w-3.5 text-[#E5A93C]" />
-          <span>FILE // 02 • MODEL MATRIX</span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#E5A93C]/10 text-[#E5A93C] border border-[#E5A93C]/30">
-            {preferences.enabledSources.length} / {SUPPORTED_MODELS.length} ACTIVE
-          </span>
-        </div>
+    <div className={cn('space-y-3', className)}>
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink)]">
+          <span className="text-[var(--accent)] mr-2">03</span>
+          Weather Models
+        </h2>
+        <span className="font-mono text-[10px] text-[var(--muted)] tabular-nums">
+          {preferences.enabledSources.length} / {SUPPORTED_MODELS.length} active
+        </span>
       </div>
 
-      {/* Mode Selector Pill Bar */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#16120F] border border-[#453A2E] text-center font-mono text-[9px]">
-        <button
-          type="button"
-          onClick={() => handleModeChange('single')}
-          className={cn(
-            "py-1 px-1.5 rounded-md transition-all cursor-pointer truncate",
-            preferences.comparisonMode === 'single'
-              ? "bg-[#28221B] text-[#F5F2EB] font-bold border border-[#453A2E] shadow-xs"
-              : "text-[#A89F91] hover:text-[#F5F2EB]"
-          )}
-        >
-          SINGLE BASE
-        </button>
-        <button
-          type="button"
-          onClick={() => handleModeChange('comparison')}
-          className={cn(
-            "py-1 px-1.5 rounded-md transition-all cursor-pointer truncate",
-            preferences.comparisonMode === 'comparison'
-              ? "bg-[#E5A93C] text-[#12100E] font-bold shadow-xs"
-              : "text-[#A89F91] hover:text-[#F5F2EB]"
-          )}
-        >
-          DIVERGENCE
-        </button>
-        <button
-          type="button"
-          onClick={() => handleModeChange('consensus')}
-          className={cn(
-            "py-1 px-1.5 rounded-md transition-all cursor-pointer truncate",
-            preferences.comparisonMode === 'consensus'
-              ? "bg-[#82937D] text-[#12100E] font-bold shadow-xs"
-              : "text-[#A89F91] hover:text-[#F5F2EB]"
-          )}
-        >
-          CONSENSUS
-        </button>
+      {/* Mode Hairline Selector */}
+      <div className="grid grid-cols-3 border border-[var(--line-strong)] divide-x divide-[var(--line)] font-mono text-[10px] uppercase tracking-[0.04em]">
+        {(
+          [
+            { id: 'single', label: 'Base' },
+            { id: 'comparison', label: 'Compare' },
+            { id: 'consensus', label: 'Consensus' },
+          ] as const
+        ).map((tab) => {
+          const active = preferences.comparisonMode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleModeChange(tab.id)}
+              className={cn(
+                'h-7 transition-colors cursor-pointer',
+                active
+                  ? 'bg-[var(--ink)] text-[var(--bg)] font-medium'
+                  : 'bg-transparent text-[var(--ink-soft)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* 3-Column Responsive Matrix of Meteorological Supercomputing Models */}
-      <div className="grid grid-cols-3 gap-1.5">
+      {/* 2-Column Clean Swiss Model Cards */}
+      <div className="grid grid-cols-2 gap-1.5">
         {SUPPORTED_MODELS.map((model) => {
           const isEnabled = preferences.enabledSources.includes(model.id);
           const isPrimary = preferences.primarySource === model.id;
@@ -219,65 +136,53 @@ export function ModelSelectorMatrix({
               key={model.id}
               onClick={() => handleToggleModel(model.id)}
               className={cn(
-                "group relative p-2 rounded-xl border transition-all duration-200 cursor-pointer select-none flex flex-col justify-between gap-1",
+                'group px-2.5 py-2 border transition-colors cursor-pointer select-none flex flex-col justify-between gap-1.5',
                 isEnabled
-                  ? "bg-[#221c17] border-[#453A2E] hover:border-[#E5A93C]/60 shadow-sm"
-                  : "bg-[#16120F]/60 border-[#453A2E]/40 opacity-60 hover:opacity-85 hover:border-[#453A2E]"
+                  ? 'border-[var(--line-strong)] bg-[var(--surface)]/55 hover:border-[var(--ink)]'
+                  : 'border-[var(--line)] bg-transparent opacity-50 hover:opacity-80'
               )}
             >
-              {/* Top Row: Flag, Name, Primary Star */}
               <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1 min-w-0">
-                  <span className="text-xs shrink-0">{model.flag}</span>
-                  <div className="truncate">
-                    <div className="font-bold text-[10px] text-[#F5F2EB] truncate flex items-center gap-1">
-                      <span className="truncate">{model.name}</span>
-                    </div>
-                  </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: model.color }}
+                  />
+                  <span className="text-[12px] font-medium text-[var(--ink)] truncate">
+                    {model.name}
+                  </span>
                 </div>
 
-                {/* Primary Star Action Button */}
                 <button
                   type="button"
                   onClick={(e) => handleSetPrimary(model.id, e)}
-                  title={isPrimary ? 'Current baseline model' : 'Set as primary baseline'}
+                  title={isPrimary ? 'Active baseline model' : 'Set as baseline model'}
+                  aria-label={`Set ${model.name} as baseline`}
                   className={cn(
-                    "p-0.5 rounded transition-colors shrink-0",
-                    isPrimary 
-                      ? "text-[#E5A93C]" 
-                      : "text-[#A89F91]/50 hover:text-[#A89F91] opacity-0 group-hover:opacity-100"
+                    'p-0.5 transition-colors shrink-0 cursor-pointer',
+                    isPrimary
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--muted)] opacity-0 group-hover:opacity-100 hover:text-[var(--ink)]'
                   )}
                 >
-                  <Star className={cn("h-2.5 w-2.5", isPrimary && "fill-[#E5A93C]")} />
+                  <Star className={cn('h-3 w-3', isPrimary && 'fill-current')} />
                 </button>
               </div>
 
-              {/* Middle: Agency & Resolution */}
-              <div className="flex items-center justify-between text-[9px] font-mono text-[#A89F91]">
-                <span className="truncate max-w-[65px]">{model.agency}</span>
-                <span className="px-1 py-0.2 rounded bg-[#16120F] text-[#F5F2EB] border border-[#453A2E]/60 text-[8px]">
-                  {model.resolution}
+              <div className="flex items-center justify-between font-mono text-[9.5px] text-[var(--muted)]">
+                <span className="truncate">
+                  {model.agency} · {model.resolution}
                 </span>
-              </div>
-
-              {/* Bottom: Checkbox State & Base Badge */}
-              <div className="flex items-center justify-between pt-1 border-t border-[#453A2E]/60 font-mono text-[8px]">
-                <span className="text-[#A89F91]/70 truncate uppercase max-w-[60px]">{model.category.split(' ')[0]}</span>
-                <div className="flex items-center gap-1">
-                  {isPrimary && (
-                    <span className="text-[8px] text-[#E5A93C] font-bold uppercase">BASE</span>
+                <span
+                  className={cn(
+                    'h-3.5 w-3.5 border inline-flex items-center justify-center shrink-0 ml-1',
+                    isEnabled
+                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]'
+                      : 'border-[var(--line-strong)] text-transparent'
                   )}
-                  <div
-                    className={cn(
-                      "h-3 w-3 rounded flex items-center justify-center border transition-all",
-                      isEnabled
-                        ? "bg-[#E5A93C] border-[#E5A93C] text-[#12100E]"
-                        : "border-[#453A2E] bg-[#16120F] text-transparent"
-                    )}
-                  >
-                    <Check className="h-2 w-2 stroke-[3]" />
-                  </div>
-                </div>
+                >
+                  <Check className="h-2.5 w-2.5 stroke-[2.5]" />
+                </span>
               </div>
             </div>
           );

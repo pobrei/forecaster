@@ -248,5 +248,58 @@ describe('Weather Service Integration', () => {
       expect(results[1].weather[0].main).toBe('Rain');
     }
   });
+
+  it('should interpolate hourly forecast data to each waypoint estimatedTime', async () => {
+    const service = WeatherServiceFactory.getService();
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([
+        {
+          hourly: {
+            time: ['2026-12-30T08:00', '2026-12-30T09:00', '2026-12-30T10:00'],
+            temperature_2m: [10, 14, 18],
+            apparent_temperature: [9, 13, 17],
+            relative_humidity_2m: [70, 60, 50],
+            dew_point_2m: [5, 6, 7],
+            precipitation_probability: [10, 30, 60],
+            precipitation: [0, 0, 1.4],
+            rain: [0, 0, 1.4],
+            snowfall: [0, 0, 0],
+            weather_code: [0, 2, 80],
+            pressure_msl: [1016, 1015, 1014],
+            cloud_cover: [10, 40, 80],
+            visibility: [15000, 12000, 8000],
+            wind_speed_10m: [4, 6, 8],
+            wind_direction_10m: [350, 10, 30],
+            wind_gusts_10m: [6, 10, 14],
+            uv_index: [1, 3, 5],
+            is_day: [1, 1, 1]
+          },
+          daily: {
+            time: ['2026-12-30'],
+            sunrise: ['2026-12-30T07:15'],
+            sunset: ['2026-12-30T16:30']
+          }
+        }
+      ])
+    });
+
+    if ('fetchBatchWeatherData' in service && typeof service.fetchBatchWeatherData === 'function') {
+      const results = await service.fetchBatchWeatherData([
+        { lat: 41.2, lon: 1.7, estimatedTime: new Date('2026-12-30T08:30:00Z') }
+      ]);
+
+      expect(results).toHaveLength(1);
+      // Midpoint between 10°C (08:00) and 14°C (09:00) => 12°C
+      expect(results[0].temp).toBeCloseTo(12, 1);
+      // Circular midpoint between 350° and 10° => 0°
+      expect(results[0].wind_deg).toBe(0);
+      expect(results[0].uvi).toBeCloseTo(2, 1);
+      expect(results[0].sunrise).toBe('2026-12-30T07:15Z');
+      expect(results[0].sunset).toBe('2026-12-30T16:30Z');
+      expect(results[0].is_day).toBe(true);
+    }
+  });
 });
 

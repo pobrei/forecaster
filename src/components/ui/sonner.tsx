@@ -1,25 +1,29 @@
-"use client"
+"use client";
 
-import { useTheme } from "next-themes"
-import { Toaster as Sonner, ToasterProps } from "sonner"
+import { Toaster as Sonner, ToasterProps } from "sonner";
+import { usePaperTheme } from "@/components/providers/ThemeProvider";
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const { scheme } = usePaperTheme();
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
-      className="toaster group"
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-        } as React.CSSProperties
-      }
+      theme={scheme}
+      position="bottom-right"
+      toastOptions={{
+        style: {
+          background: "var(--bg)",
+          color: "var(--ink)",
+          border: "1px solid var(--line-strong)",
+          borderRadius: "2px",
+          fontFamily: "var(--font-mono)",
+          fontSize: "11.5px",
+          boxShadow: "0 8px 28px rgba(0, 0, 0, 0.14)",
+        },
+      }}
       {...props}
     />
-  )
-}
+  );
+};
 
-export { Toaster }
+export { Toaster };

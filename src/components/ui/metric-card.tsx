@@ -17,48 +17,24 @@ interface MetricCardProps {
 }
 
 const colorVariants = {
-  red: {
-    icon: 'text-[#ff7b54]',
-    gradient: 'from-[#ff7b54]/10 to-transparent',
-    border: 'border-[#ff7b54]/30'
-  },
-  blue: {
-    icon: 'text-[#E5A93C]',
-    gradient: 'from-[#E5A93C]/10 to-transparent',
-    border: 'border-[#E5A93C]/30'
-  },
-  green: {
-    icon: 'text-[#82937D]',
-    gradient: 'from-[#82937D]/10 to-transparent',
-    border: 'border-[#82937D]/30'
-  },
-  yellow: {
-    icon: 'text-[#E5A93C]',
-    gradient: 'from-[#E5A93C]/15 to-transparent',
-    border: 'border-[#E5A93C]/40'
-  },
-  purple: {
-    icon: 'text-[#c678dd]',
-    gradient: 'from-[#c678dd]/10 to-transparent',
-    border: 'border-[#c678dd]/30'
-  },
-  gray: {
-    icon: 'text-[#A89F91]',
-    gradient: 'from-[#453A2E]/20 to-transparent',
-    border: 'border-[#453A2E]'
-  }
+  red: 'text-[var(--accent)]',
+  blue: 'text-[var(--meteo-rain)]',
+  green: 'text-[var(--meteo-tail)]',
+  yellow: 'text-[var(--meteo-cross)]',
+  purple: 'text-[var(--meteo-night)]',
+  gray: 'text-[var(--muted)]',
 };
 
 const trendIcons = {
   up: <TrendingUp className="h-3 w-3" />,
   down: <TrendingDown className="h-3 w-3" />,
-  neutral: <Minus className="h-3 w-3" />
+  neutral: <Minus className="h-3 w-3" />,
 };
 
 const trendColors = {
-  up: 'text-[#82937D]',
-  down: 'text-[#ff7b54]',
-  neutral: 'text-[#A89F91]'
+  up: 'text-[var(--meteo-tail)]',
+  down: 'text-[var(--accent)]',
+  neutral: 'text-[var(--muted)]',
 };
 
 export function MetricCard({
@@ -70,56 +46,40 @@ export function MetricCard({
   color = 'gray',
   className,
   onClick,
-  style
+  style,
 }: MetricCardProps) {
-  const colorConfig = colorVariants[color];
-  
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl border bg-[#1C1814] transition-all duration-300 font-mono",
-        colorConfig.border,
-        onClick && "cursor-pointer hover:border-[#E5A93C] hover:shadow-[0_0_15px_rgba(229,169,60,0.15)]",
+        'border border-[var(--line-strong)] bg-[var(--bg)] p-4 transition-colors font-mono tabular-nums',
+        onClick && 'cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--surface)]',
         className
       )}
       onClick={onClick}
       style={style}
     >
-      {/* Gradient Background */}
-      <div className={cn(
-        "absolute inset-0 bg-gradient-to-br opacity-60 pointer-events-none",
-        colorConfig.gradient
-      )} />
-      
-      <div className="relative p-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-3">
-            <div className={cn("shrink-0", colorConfig.icon)}>
-              {icon}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-wider text-[#A89F91] truncate">
-                {label}
-              </p>
-              <p className="text-xl font-bold text-[#F5F2EB] mt-0.5">
-                {value}
-              </p>
-            </div>
-          </div>
-        </div>
-        
-        {trend && (
-          <div className="mt-2.5 flex items-center justify-between text-[10px]">
-            <div className={cn(
-              "flex items-center space-x-1",
-              trendColors[trendDirection]
-            )}>
-              {trendIcons[trendDirection]}
-              <span>{trend}</span>
-            </div>
-          </div>
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--muted)] truncate">
+          {label}
+        </span>
+        <span className={cn('shrink-0', colorVariants[color])}>{icon}</span>
       </div>
+
+      <p className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink)] mt-2 font-sans">
+        {value}
+      </p>
+
+      {trend && (
+        <div
+          className={cn(
+            'mt-2 flex items-center gap-1 text-[10px]',
+            trendColors[trendDirection]
+          )}
+        >
+          {trendIcons[trendDirection]}
+          <span>{trend}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -131,17 +91,9 @@ interface MetricGridProps {
 
 export function MetricGrid({ metrics, className }: MetricGridProps) {
   return (
-    <div className={cn(
-      "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4",
-      className
-    )}>
+    <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3', className)}>
       {metrics.map((metric, index) => (
-        <MetricCard
-          key={index}
-          {...metric}
-          className="animate-fade-in"
-          style={{ animationDelay: `${index * 100}ms` }}
-        />
+        <MetricCard key={index} {...metric} />
       ))}
     </div>
   );

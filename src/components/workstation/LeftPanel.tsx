@@ -1,10 +1,7 @@
 "use client";
 
 import React from 'react';
-import { 
-  Zap, 
-  Loader2
-} from 'lucide-react';
+import { ArrowRight, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Route, AppSettings } from '@/types';
 import { WeatherSourcePreferences } from '@/types/weather-sources';
@@ -46,61 +43,65 @@ export function LeftPanel({
   };
 
   return (
-    <div className="space-y-3 font-sans select-none text-[#F5F2EB]">
-      {/* 1. GPX Telemetry Ingestion Dropzone */}
-      <section className="p-3 rounded-xl bg-[#1c1814]/70 border border-[#453A2E] shadow-xs">
-        <GpxDropzone
-          route={route}
-          onRouteLoaded={onRouteLoaded}
-          onResetRoute={onResetRoute}
-          isLoading={isLoading}
-        />
-      </section>
+    <div className="flex flex-col min-h-full text-[var(--ink)]">
+      {/* Hairline-divided editorial sections matching portfolio-2026 */}
+      <div className="space-y-5 pb-6 flex-1">
+        <section className="pb-5 border-b border-[var(--line)]">
+          <GpxDropzone
+            route={route}
+            settings={settings}
+            onRouteLoaded={onRouteLoaded}
+            onResetRoute={onResetRoute}
+            isLoading={isLoading}
+          />
+        </section>
 
-      {/* 2. Activity Profiles & Speed Presets */}
-      <section className="p-3 rounded-xl bg-[#1c1814]/70 border border-[#453A2E] shadow-xs">
-        <ActivityPacePresets
-          settings={settings}
-          onSettingsChange={onSettingsChange}
-          route={route}
-        />
-      </section>
+        <section className="pb-5 border-b border-[var(--line)]">
+          <ActivityPacePresets
+            settings={settings}
+            onSettingsChange={onSettingsChange}
+            route={route}
+          />
+        </section>
 
-      {/* 3. Meteorological Multi-Model Matrix */}
-      <section className="p-3 rounded-xl bg-[#1c1814]/70 border border-[#453A2E] shadow-xs">
-        <ModelSelectorMatrix
-          preferences={preferences}
-          onPreferencesChange={onPreferencesChange}
-          isLoading={isLoading}
-        />
-      </section>
+        <section className="pb-2">
+          <ModelSelectorMatrix
+            preferences={preferences}
+            onPreferencesChange={onPreferencesChange}
+            isLoading={isLoading}
+          />
+        </section>
+      </div>
 
-      {/* 4. High-Contrast Phosphor Ochre Primary CTA Button */}
-      <div className="pt-2 sticky bottom-0 z-10 bg-gradient-to-t from-[#12100E] via-[#12100E] to-transparent pb-1">
+      {/* Flush Sticky Bottom Action Bar */}
+      <div className="-mx-4 px-4 py-3.5 sticky bottom-0 z-10 bg-[var(--bg)] border-t border-[var(--line)] space-y-2">
         <button
           type="button"
           onClick={handleCtaClick}
           disabled={!route || isLoading}
           className={cn(
-            "w-full py-3 px-4 rounded-xl font-mono font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer shadow-md active:scale-[0.98]",
+            'w-full h-10 px-4 font-mono text-[11px] font-medium uppercase tracking-[0.06em] flex items-center justify-center gap-2 border transition-colors cursor-pointer',
             !route
-              ? "bg-[#1f1a16] border border-[#453A2E] text-[#A89F91]/50 cursor-not-allowed"
+              ? 'border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] cursor-not-allowed'
               : isLoading
-              ? "bg-[#E5A93C]/20 border border-[#E5A93C] text-[#E5A93C] animate-pulse cursor-wait"
-              : "bg-[#E5A93C] hover:bg-[#d4962b] text-[#12100E] border border-[#E5A93C] shadow-[0_0_20px_rgba(229,169,60,0.35)]"
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-white cursor-wait'
+                : 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] hover:bg-[var(--accent)] hover:border-[var(--accent)] hover:text-white'
           )}
         >
           {isLoading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin text-[#12100E]" />
-              <span>Synthesizing Meteorological Data...</span>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Fetching models…</span>
+            </>
+          ) : hasForecasts ? (
+            <>
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Update Forecast</span>
             </>
           ) : (
             <>
-              <Zap className={cn("h-4 w-4", route ? "text-[#12100E] fill-[#12100E]" : "text-[#A89F91]")} />
-              <span>
-                {hasForecasts ? "RE-RUN WEATHER FORECAST" : "GENERATE FORECAST"}
-              </span>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Generate Forecast</span>
             </>
           )}
         </button>
@@ -109,16 +110,16 @@ export function LeftPanel({
           <button
             type="button"
             onClick={onOpenComparison}
-            className="w-full mt-2 py-2 px-3 rounded-xl bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] hover:border-[#E5A93C]/60 text-[#E5A93C] font-mono text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs active:scale-[0.98]"
+            className="w-full h-8 px-3 border border-[var(--line-strong)] hover:border-[var(--ink)] hover:bg-[var(--surface)] font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--ink-soft)] hover:text-[var(--ink)] flex items-center justify-between transition-colors cursor-pointer"
           >
-            <span>OPEN MODEL COMPARISON SUITE</span>
-            <span>➔</span>
+            <span>Compare {preferences.enabledSources.length} Models</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </button>
         )}
 
         {!route && (
-          <p className="text-center font-mono text-[10px] text-[#A89F91] mt-1.5">
-            Load a GPX track or the Alpine 45km route to begin forecast analysis
+          <p className="font-mono text-[10px] text-[var(--muted)] text-center">
+            Drop a .gpx file or pick a sample route above
           </p>
         )}
       </div>

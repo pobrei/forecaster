@@ -7,9 +7,8 @@ on:
     branches: [ main ]
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '24'
   MONGODB_URI: ${{ secrets.MONGODB_URI }}
-  OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
 
 jobs:
   # Code Quality & Security
@@ -47,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22]
+        node-version: [24]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

@@ -1,149 +1,219 @@
 "use client";
 
-import React, { useState } from 'react';
-import { 
-  ChevronDown, 
-  ChevronUp, 
-  CheckCircle2 
-} from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ChevronDown, ChevronUp, CheckCircle2, AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { WeatherForecast } from '@/types';
-import { MultiSourceWeatherForecast } from '@/types/weather-sources';
+import {
+  MultiSourceWeatherForecast,
+  WeatherProviderId,
+  WEATHER_PROVIDERS,
+} from '@/types/weather-sources';
+import { formatTemperature, formatWindSpeed } from '@/lib/format';
 
 interface ModelDivergenceRibbonProps {
   forecasts: WeatherForecast[];
   multiSourceForecasts?: MultiSourceWeatherForecast[];
+  enabledSources?: WeatherProviderId[];
+  units?: 'metric' | 'imperial';
   onOpenComparison?: () => void;
   className?: string;
 }
 
+const DEFAULT_RIBBON_MODELS: WeatherProviderId[] = ['ecmwf', 'gfs', 'icon', 'meteofrance'];
+
 export function ModelDivergenceRibbon({
   forecasts,
   multiSourceForecasts = [],
+  enabledSources,
+  units = 'metric',
   onOpenComparison,
   className,
 }: ModelDivergenceRibbonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  if (!forecasts || forecasts.length === 0) return null;
-
-  // Calculate synthetic or multi-source consensus spread
-  const avgTemp = Math.round(
-    forecasts.reduce((acc, f) => acc + f.weather.temp, 0) / forecasts.length
-  );
-  const maxWindKmh = Math.round(
-    Math.max(...forecasts.map((f) => f.weather.wind_speed * 3.6))
-  );
-  const totalRainPts = forecasts.filter((f) => (f.weather.rain?.['1h'] || 0) > 0.1).length;
-
   const hasMultiSource = multiSourceForecasts && multiSourceForecasts.length > 0;
 
-  const getModelStats = (
-    id: string,
-    fallbackBias: { temp: number; wind: number; rain: number }
-  ) => {
-    if (hasMultiSource) {
-      const modelPts = multiSourceForecasts
-        .map((mf) => mf.multiSourceData.sources.find((s) => s.source === id))
-        .filter(Boolean);
+  const { models, agreementScore, varianceLabel, isHighSpread } = useMemo(() => {
+    if (!forecasts || forecasts.length === 0) {
+      return { models: [], agreementScore: 100, varianceLabel: 'Nominal', isHighSpread: false };
+    }
 
-      if (modelPts.length > 0) {
-        const mAvgTemp = Math.round(
-          modelPts.reduce((acc, s) => acc + s!.temp, 0) / modelPts.length
-        );
-        const mMaxWind = Math.round(
-          Math.max(...modelPts.map((s) => s!.wind_speed * 3.6))
-        );
-        const mRainPts = modelPts.filter(
-          (s) => (s!.rain?.['1h'] || s!.snow?.['1h'] || 0) > 0.1
-        ).length;
-        const mRainProb = Math.round((mRainPts / modelPts.length) * 100);
-        return { temp: mAvgTemp, wind: mMaxWind, rainProb: mRainProb };
+    const avgTemp =
+      forecasts.reduce((acc, f) => acc + f.weather.temp, 0) / forecasts.length;
+    const maxWindMs = Math.max(...forecasts.map((f) => f.weather.wind_speed));
+    const totalRainPts = forecasts.filter(
+      (f) => (f.weather.rain?.['1h'] || f.weather.snow?.['1h'] || 0) > 0.1
+    ).length;
+
+    const modelIdsToShow: WeatherProviderId[] =
+      enabledSources && enabledSources.length > 0
+        ? enabledSources.filter((id) => Boolean(WEATHER_PROVIDERS[id]))
+        : DEFAULT_RIBBON_MODELS;
+
+    const computedModels = modelIdsToShow.map((id) => {
+      const cfg = WEATHER_PROVIDERS[id];
+      if (hasMultiSource) {
+        const modelPts = multiSourceForecasts
+          .map((mf) => mf.multiSourceData.sources.find((s) => s.source === id))
+          .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+        if (modelPts.length > 0) {
+          const mAvgTemp =
+            modelPts.reduce((acc, s) => acc + s.temp, 0) / modelPts.length;
+          const mMaxWindMs = Math.max(
+            ...modelPts.map((s) => s.wind_gust ?? s.wind_speed)
+          );
+          const mRainPts = modelPts.filter(
+            (s) => (s.rain?.['1h'] || s.snow?.['1h'] || 0) > 0.1
+          ).length;
+          const mRainProb = Math.round((mRainPts / modelPts.length) * 100);
+          return {
+            id,
+            name: cfg?.name || id.toUpperCase(),
+            tempC: mAvgTemp,
+            windMs: mMaxWindMs,
+            rainProb: mRainProb,
+            color: cfg?.color || '#c2352b',
+            isLive: true,
+          };
+        }
+      }
+
+      const rainProb =
+        totalRainPts === 0 ? 0 : Math.round((totalRainPts / forecasts.length) * 100);
+      return {
+        id,
+        name: cfg?.name || id.toUpperCase(),
+        tempC: avgTemp,
+        windMs: maxWindMs,
+        rainProb,
+        color: cfg?.color || '#c2352b',
+        isLive: false,
+      };
+    });
+
+    // Exact same agreement calculation as ModelComparisonSuite
+    let score = 100;
+    if (hasMultiSource) {
+      const scores = multiSourceForecasts
+        .map((mf) => mf.sourceComparison?.agreementScore)
+        .filter((s): s is number => typeof s === 'number');
+      if (scores.length > 0) {
+        score = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
       }
     }
 
-    // Fallback: when dry (totalRainPts === 0), rainProb is strictly 0%
-    const baseRainProb =
-      totalRainPts === 0 ? 0 : Math.round((totalRainPts / forecasts.length) * 100);
-    const rainProb =
-      totalRainPts === 0
-        ? 0
-        : Math.min(100, Math.max(0, baseRainProb + fallbackBias.rain));
+    const label = !hasMultiSource
+      ? 'Single-Model Baseline'
+      : score >= 85
+        ? 'High Model Agreement'
+        : score >= 70
+          ? 'Moderate Spread'
+          : 'Significant Divergence';
 
     return {
-      temp: avgTemp + fallbackBias.temp,
-      wind: Math.round(maxWindKmh * fallbackBias.wind),
-      rainProb,
+      models: computedModels,
+      agreementScore: score,
+      varianceLabel: label,
+      isHighSpread: hasMultiSource && score < 75,
     };
-  };
+  }, [forecasts, multiSourceForecasts, enabledSources, hasMultiSource]);
 
-  const ecmwfStats = getModelStats('ecmwf', { temp: 0, wind: 1.0, rain: 0 });
-  const gfsStats = getModelStats('gfs', { temp: 1, wind: 1.05, rain: 5 });
-  const iconStats = getModelStats('icon', { temp: -0.5, wind: 0.95, rain: 0 });
-  const meteoFranceStats = getModelStats('meteofrance', { temp: 0, wind: 1.0, rain: -3 });
-
-  const models = [
-    { name: 'ECMWF IFS', origin: 'EU 🇪🇺', temp: ecmwfStats.temp, wind: ecmwfStats.wind, rainProb: ecmwfStats.rainProb, color: '#3b82f6' },
-    { name: 'NOAA GFS', origin: 'US 🇺🇸', temp: gfsStats.temp, wind: gfsStats.wind, rainProb: gfsStats.rainProb, color: '#f59e0b' },
-    { name: 'DWD ICON', origin: 'DE 🇩🇪', temp: iconStats.temp, wind: iconStats.wind, rainProb: iconStats.rainProb, color: '#8b5cf6' },
-    { name: 'Météo-France', origin: 'FR 🇫🇷', temp: meteoFranceStats.temp, wind: meteoFranceStats.wind, rainProb: meteoFranceStats.rainProb, color: '#ec4899' },
-  ];
+  if (!forecasts || forecasts.length === 0) return null;
 
   return (
-    <div className={cn("rounded-xl border border-[#453A2E] bg-[#16120F]/95 backdrop-blur-md shadow-2xl font-mono text-xs text-[#F5F2EB] select-none overflow-hidden", className)}>
+    <div
+      className={cn(
+        'border border-[var(--line-strong)] bg-[var(--glass-bg)] backdrop-blur-md font-mono text-xs text-[var(--ink)] select-none overflow-hidden',
+        className
+      )}
+    >
       {/* Header Bar */}
-      <div 
+      <button
+        type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="px-3 py-2 bg-[#1c1814]/90 hover:bg-[#28221B] flex items-center justify-between cursor-pointer border-b border-[#453A2E] transition-colors"
+        className="w-full px-3 py-1.5 bg-[var(--glass-surface)] hover:bg-[var(--surface-hover)] flex items-center justify-between gap-2.5 cursor-pointer transition-colors text-left"
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <div className="h-2 w-2 rounded-full bg-[#82937D] shadow-[0_0_8px_rgba(130,147,125,0.7)] shrink-0" />
-          <span className="font-bold tracking-wider uppercase text-[10px] sm:text-[11px] text-[#F5F2EB] truncate">
-            <span className="hidden sm:inline">SYNOPTIC </span>MODEL CONSENSUS
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="h-2 w-2 shrink-0"
+            style={{
+              backgroundColor: isHighSpread ? 'var(--accent)' : 'var(--meteo-tail)',
+            }}
+          />
+          <span className="font-medium tracking-[0.06em] uppercase text-[10px] text-[var(--ink)] whitespace-nowrap">
+            Model Consensus
           </span>
-          <span className="px-1.5 py-0.2 rounded bg-[#82937D]/20 text-[#82937D] text-[9px] sm:text-[10px] border border-[#82937D]/40 shrink-0 whitespace-nowrap">
-            94%<span className="hidden sm:inline"> AGREEMENT</span>
+          <span
+            className="px-1.5 py-0.5 border text-[9.5px] tabular-nums shrink-0 whitespace-nowrap font-medium"
+            style={{
+              borderColor: isHighSpread ? 'var(--accent)' : 'var(--meteo-tail)',
+              color: isHighSpread ? 'var(--accent)' : 'var(--meteo-tail)',
+            }}
+          >
+            {agreementScore}%
           </span>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 text-[#A89F91] shrink-0 ml-2">
-          <span className="text-[9px] sm:text-[10px] uppercase whitespace-nowrap">
-            {isExpanded ? "HIDE" : "4 MODELS"}
+        <div className="flex items-center gap-1 text-[var(--muted)] shrink-0">
+          <span className="text-[9.5px] uppercase tracking-[0.05em] whitespace-nowrap">
+            {isExpanded ? 'Hide' : `${models.length} Models`}
           </span>
-          {isExpanded ? <ChevronUp className="h-3.5 w-3.5 text-[#E5A93C]" /> : <ChevronDown className="h-3.5 w-3.5 text-[#A89F91]" />}
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5 text-[var(--ink)]" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" />
+          )}
         </div>
-      </div>
+      </button>
 
       {/* Expanded Model Divergence Table */}
       {isExpanded && (
-        <div className="p-3 space-y-2 text-[11px]">
-          <div className="grid grid-cols-4 gap-2 text-[10px] text-[#A89F91] uppercase border-b border-[#453A2E] pb-1">
-            <span>MODEL</span>
-            <span className="text-right">AVG TEMP</span>
-            <span className="text-right">MAX GUST</span>
-            <span className="text-right">RAIN RISK</span>
+        <div className="p-3 border-t border-[var(--line)] space-y-2.5 text-[11px]">
+          <div className="grid grid-cols-4 gap-2 text-[9.5px] text-[var(--muted)] uppercase tracking-[0.05em] border-b border-[var(--line)] pb-1">
+            <span>Model</span>
+            <span className="text-right">Avg Temp</span>
+            <span className="text-right">Max Gust</span>
+            <span className="text-right">Rain Risk</span>
           </div>
 
-          <div className="space-y-1.5 tabular-nums">
+          <div className="divide-y divide-[var(--line)] tabular-nums">
             {models.map((m) => (
-              <div key={m.name} className="grid grid-cols-4 gap-2 items-center text-[#F5F2EB] hover:bg-[#28221B]/60 p-1 rounded">
+              <div
+                key={m.id}
+                className="grid grid-cols-4 gap-2 items-center py-1.5 text-[var(--ink)] hover:bg-[var(--surface)] transition-colors px-0.5"
+              >
                 <div className="flex items-center gap-1.5 truncate">
-                  <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: m.color }} />
-                  <span className="font-semibold truncate">{m.name}</span>
+                  <span
+                    className="h-2 w-2 shrink-0"
+                    style={{ backgroundColor: m.color }}
+                  />
+                  <span className="font-medium truncate">{m.name}</span>
                 </div>
-                <span className="text-right font-medium text-[#F5F2EB]">{m.temp}°C</span>
-                <span className="text-right text-[#E5A93C] font-medium">{m.wind} km/h</span>
-                <span className="text-right text-[#82937D] font-medium">{m.rainProb}%</span>
+                <span className="text-right">{formatTemperature(m.tempC, units)}</span>
+                <span className="text-right text-[var(--accent)] font-medium">
+                  {formatWindSpeed(m.windMs, units)}
+                </span>
+                <span className="text-right text-[var(--meteo-rain)] font-medium">
+                  {m.rainProb}%
+                </span>
               </div>
             ))}
           </div>
 
-          <div className="pt-2 border-t border-[#453A2E] flex items-center justify-between text-[10px] text-[#A89F91]">
-            <span className="flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3 text-[#82937D]" />
-              <span>Low Convective Variance</span>
+          <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--muted)]">
+            <span className="flex items-center gap-1.5">
+              {isHighSpread ? (
+                <AlertTriangle className="h-3 w-3 text-[var(--accent)]" />
+              ) : (
+                <CheckCircle2 className="h-3 w-3 text-[var(--meteo-tail)]" />
+              )}
+              <span>{varianceLabel}</span>
             </span>
-            <span>NOAA • ECMWF • DWD Sync</span>
+            <span className="uppercase tracking-[0.04em]">
+              {hasMultiSource ? 'Live Ensemble' : 'Base Sync'}
+            </span>
           </div>
 
           {onOpenComparison && (
@@ -153,10 +223,10 @@ export function ModelDivergenceRibbon({
                 e.stopPropagation();
                 onOpenComparison();
               }}
-              className="w-full mt-2 py-1.5 px-3 rounded-lg bg-[#E5A93C]/15 hover:bg-[#E5A93C]/25 border border-[#E5A93C]/40 text-[#E5A93C] font-mono text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="mono-btn w-full h-8 text-[10px]"
             >
-              <span>OPEN COMPARISON STUDIO</span>
-              <span>➔</span>
+              <span>Open Model Comparison</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           )}
         </div>

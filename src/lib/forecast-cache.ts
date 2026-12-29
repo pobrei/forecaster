@@ -22,12 +22,17 @@ const inMemoryForecastCache = new Map<string, CachedForecast>();
  * Generate cache key for forecast data
  */
 function generateForecastCacheKey(route: Route, settings: AppSettings): string {
+  const startDate = new Date(settings.startTime);
+  const startBucket = isNaN(startDate.getTime())
+    ? 'now'
+    : Math.floor(startDate.getTime() / (15 * 60 * 1000)).toString();
   const keyData = {
     routeId: route.id,
     routeHash: crypto.createHash('md5').update(JSON.stringify(route.points)).digest('hex').substring(0, 8),
-    startTime: settings.startTime.toISOString(),
+    startBucket,
     averageSpeed: settings.averageSpeed,
     forecastInterval: settings.forecastInterval,
+    climbAdjusted: Boolean(settings.climbAdjusted),
     units: settings.units,
   };
   

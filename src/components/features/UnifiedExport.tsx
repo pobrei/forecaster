@@ -2,7 +2,6 @@
 
 import React, { useState, useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
@@ -14,7 +13,7 @@ import {
   FileSpreadsheet,
   FileCode,
   CheckCircle,
-  Loader2
+  Loader2,
 } from 'lucide-react';
 import { Route, WeatherForecast, AppSettings } from '@/types';
 import {
@@ -23,7 +22,7 @@ import {
   generateCSVReport,
   generateGeoJSONReport,
   downloadBlob,
-  generateExportFilename
+  generateExportFilename,
 } from '@/lib/pdf-generator';
 import {
   formatTemperature,
@@ -63,7 +62,7 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const handleExportOptionChange = (key: keyof ExportOptions, value: boolean) => {
-    setExportOptions(prev => ({ ...prev, [key]: value }));
+    setExportOptions((prev) => ({ ...prev, [key]: value }));
   };
 
   // PDF Export
@@ -78,20 +77,19 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
 
     try {
       const progressInterval = setInterval(() => {
-        setExportProgress(prev => Math.min(prev + 20, 90));
+        setExportProgress((prev) => Math.min(prev + 20, 90));
       }, 100);
 
       const pdfBlob = generateTextPDFReport(route, forecasts, settings);
-      
+
       clearInterval(progressInterval);
       setExportProgress(100);
 
       const filename = generateExportFilename(route, 'pdf');
       downloadBlob(pdfBlob, filename);
 
-      toast.success('PDF report generated successfully!');
+      toast.success('PDF report generated');
       setTimeout(() => setExportProgress(0), 2000);
-
     } catch (error) {
       console.error('PDF export error:', error);
       toast.error('Failed to generate PDF report');
@@ -112,7 +110,7 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
       const htmlBlob = generateHTMLReport(route, forecasts, settings);
       const filename = generateExportFilename(route, 'html');
       downloadBlob(htmlBlob, filename);
-      toast.success('HTML report exported successfully!');
+      toast.success('HTML report exported');
     } catch (error) {
       console.error('HTML export error:', error);
       toast.error('Failed to export HTML report');
@@ -130,7 +128,7 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
       const csvBlob = generateCSVReport(route, forecasts, settings);
       const filename = generateExportFilename(route, 'csv');
       downloadBlob(csvBlob, filename);
-      toast.success('CSV data exported successfully!');
+      toast.success('CSV data exported');
     } catch (error) {
       console.error('CSV export error:', error);
       toast.error('Failed to export CSV data');
@@ -150,16 +148,16 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
         forecasts,
         settings,
         exportedAt: new Date().toISOString(),
-        version: '1.0.0'
+        version: '2.0.0',
       };
 
       const jsonBlob = new Blob([JSON.stringify(exportData, null, 2)], {
-        type: 'application/json'
+        type: 'application/json',
       });
 
       const filename = generateExportFilename(route, 'json');
       downloadBlob(jsonBlob, filename);
-      toast.success('JSON data exported successfully!');
+      toast.success('JSON data exported');
     } catch (error) {
       console.error('JSON export error:', error);
       toast.error('Failed to export JSON data');
@@ -177,16 +175,14 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
       const geojsonBlob = generateGeoJSONReport(route, forecasts, settings);
       const filename = generateExportFilename(route, 'geojson');
       downloadBlob(geojsonBlob, filename);
-      toast.success('GeoJSON route exported successfully!');
+      toast.success('GeoJSON route exported');
     } catch (error) {
       console.error('GeoJSON export error:', error);
       toast.error('Failed to export GeoJSON');
     }
   };
 
-
-
-  // Ultra-high-resolution (2400px width) Dossier Report PNG Export
+  // 2400px Monograph Warm-Paper Cue Sheet PNG Export
   const handleExportPNG = async () => {
     if (!canvasRef.current || !forecasts.length || !route) {
       toast.error('Unable to generate export image: missing route or forecast data');
@@ -197,7 +193,6 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
     setExportProgress(10);
 
     try {
-      // 1. Locate Chart canvas from #weather-charts
       let chartCanvas: HTMLCanvasElement | null = null;
       if (exportOptions.includeCharts) {
         const chartElem = document.querySelector('#weather-charts canvas') as HTMLCanvasElement | null;
@@ -206,14 +201,17 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
         }
       }
 
-      // 2. Locate and composite OpenLayers Map canvas from #weather-map
       let mapCanvas: HTMLCanvasElement | null = null;
       if (exportOptions.includeMap) {
-        const mapCanvases = Array.from(document.querySelectorAll('#weather-map canvas')) as HTMLCanvasElement[];
-        const validCanvases = mapCanvases.filter(c => c !== canvasRef.current && c.width > 0 && c.height > 0);
+        const mapCanvases = Array.from(
+          document.querySelectorAll('#weather-map canvas')
+        ) as HTMLCanvasElement[];
+        const validCanvases = mapCanvases.filter(
+          (c) => c !== canvasRef.current && c.width > 0 && c.height > 0
+        );
         if (validCanvases.length > 0) {
-          const maxW = Math.max(...validCanvases.map(c => c.width));
-          const maxH = Math.max(...validCanvases.map(c => c.height));
+          const maxW = Math.max(...validCanvases.map((c) => c.width));
+          const maxH = Math.max(...validCanvases.map((c) => c.height));
           const tempCanvas = document.createElement('canvas');
           tempCanvas.width = maxW;
           tempCanvas.height = maxH;
@@ -233,7 +231,7 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
                 }
                 tempCtx.drawImage(c, 0, 0);
               } catch {
-                // Ignore potential tainted layer
+                // Ignore tainted canvas
               }
             });
             tempCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -244,13 +242,14 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
 
       setExportProgress(25);
 
-      // 3. Compute detailed statistics
-      const temps = forecasts.map(f => f.weather.temp);
-      const feels = forecasts.map(f => f.weather.feels_like);
-      const winds = forecasts.map(f => f.weather.wind_speed);
-      const pressures = forecasts.map(f => f.weather.pressure);
-      const humidities = forecasts.map(f => f.weather.humidity);
-      const precips = forecasts.map(f => (f.weather.rain?.['1h'] || f.weather.snow?.['1h'] || 0));
+      const temps = forecasts.map((f) => f.weather.temp);
+      const feels = forecasts.map((f) => f.weather.feels_like);
+      const winds = forecasts.map((f) => f.weather.wind_speed);
+      const pressures = forecasts.map((f) => f.weather.pressure);
+      const humidities = forecasts.map((f) => f.weather.humidity);
+      const precips = forecasts.map(
+        (f) => (f.weather.rain?.['1h'] || f.weather.snow?.['1h'] || 0)
+      );
 
       const stats = {
         minTemp: Math.min(...temps),
@@ -264,59 +263,65 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
         maxPressure: Math.max(...pressures),
         avgHumidity: humidities.reduce((a, b) => a + b, 0) / humidities.length,
         totalPrecip: precips.reduce((a, b) => a + b, 0),
-        rainyPoints: precips.filter(p => p > 0).length,
+        rainyPoints: precips.filter((p) => p > 0).length,
       };
 
-      // Collect alerts
-      const allAlerts = forecasts.flatMap(f => f.alerts || []);
-      const uniqueAlerts = allAlerts.filter((alert, idx, self) =>
-        idx === self.findIndex(a => a.title === alert.title)
+      const allAlerts = forecasts.flatMap((f) => f.alerts || []);
+      const uniqueAlerts = allAlerts.filter(
+        (alert, idx, self) => idx === self.findIndex((a) => a.title === alert.title)
       );
 
-      // 4. Geometry Setup: 2400px width for 300 DPI / Retina print quality
+      // Monograph Warm Matte Paper Palette
+      const P = {
+        bg: '#f4f1ea',
+        surface: '#eae6dc',
+        ink: '#141413',
+        inkSoft: '#3b3934',
+        muted: '#66625a',
+        line: '#cfc9bc',
+        lineStrong: '#141413',
+        accent: '#c2352b',
+        tail: '#1f7a4c',
+        rain: '#2663a6',
+        cross: '#a66a12',
+      };
+
       const width = 2400;
       const margin = 100;
-      const contentWidth = width - margin * 2; // 2200px
+      const contentWidth = width - margin * 2;
 
-      // Dynamic Height calculation based on active sections
-      let totalHeight = 50; // top padding
-      totalHeight += 40;   // Dossier classification bar
-      totalHeight += 65;   // Gap to title
-      totalHeight += 58;   // Title height
-      totalHeight += 100;  // Route Banner card
-      totalHeight += 50;   // Spacing
+      let totalHeight = 50 + 40 + 65 + 58 + 100 + 50;
 
       if (exportOptions.includeStatistics) {
-        totalHeight += 40;  // Section header
-        totalHeight += 180; // 4 Metric Cards Grid
-        totalHeight += 50;  // Spacing
+        totalHeight += 40 + 180 + 50;
       }
 
       if (exportOptions.includeAlerts && uniqueAlerts.length > 0) {
-        totalHeight += 40;  // Section header
-        totalHeight += uniqueAlerts.length * 100;
-        totalHeight += 50;  // Spacing
+        totalHeight += 40 + Math.min(uniqueAlerts.length, 2) * 100 + 50;
       }
 
       let chartDrawHeight = 0;
-      if (exportOptions.includeCharts && chartCanvas) {
-        const aspect = chartCanvas.height / chartCanvas.width;
-        chartDrawHeight = Math.round(Math.min(Math.max((contentWidth - 40) * aspect, 600), 850));
-        totalHeight += 40; // Section header
-        totalHeight += chartDrawHeight + 40; // Card container with padding
-        totalHeight += 50; // Spacing
+      if (exportOptions.includeCharts) {
+        if (chartCanvas) {
+          const aspect = chartCanvas.height / chartCanvas.width;
+          chartDrawHeight = Math.round(Math.min(Math.max((contentWidth - 40) * aspect, 560), 820));
+        } else {
+          chartDrawHeight = 520;
+        }
+        totalHeight += 40 + chartDrawHeight + 40 + 50;
       }
 
       let mapDrawHeight = 0;
-      if (exportOptions.includeMap && mapCanvas) {
-        const aspect = mapCanvas.height / mapCanvas.width;
-        mapDrawHeight = Math.round(Math.min(Math.max((contentWidth - 40) * aspect, 650), 900));
-        totalHeight += 40; // Section header
-        totalHeight += mapDrawHeight + 75; // Card container with padding & legend
-        totalHeight += 50; // Spacing
+      if (exportOptions.includeMap) {
+        if (mapCanvas) {
+          const aspect = mapCanvas.height / mapCanvas.width;
+          mapDrawHeight = Math.round(Math.min(Math.max((contentWidth - 40) * aspect, 620), 860));
+        } else {
+          mapDrawHeight = 540;
+        }
+        totalHeight += 40 + mapDrawHeight + 75 + 50;
       }
 
-      // Sample waypoints for table (up to 8 points)
       const sampleIndices: number[] = [];
       if (exportOptions.includeWeatherDetails && forecasts.length > 0) {
         const maxRows = Math.min(forecasts.length, 8);
@@ -327,16 +332,11 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
             sampleIndices.push(idx);
           }
         }
-        totalHeight += 40; // Section header
-        totalHeight += 55; // Table header
-        totalHeight += sampleIndices.length * 50; // Table rows
-        totalHeight += 50; // Spacing
+        totalHeight += 40 + 55 + sampleIndices.length * 50 + 50;
       }
 
-      totalHeight += 110; // Footer
-      totalHeight += 50;  // Bottom padding
+      totalHeight += 160;
 
-      // Set canvas dimensions
       const canvas = canvasRef.current;
       canvas.width = width;
       canvas.height = totalHeight;
@@ -346,211 +346,177 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
 
       setExportProgress(50);
 
-      // Utility helpers
-      const drawRoundRect = (
+      const drawBox = (
         x: number,
         y: number,
         w: number,
         h: number,
-        r: number,
         fill?: string,
         stroke?: string,
-        lineWidth = 2
+        lineWidth = 1.5
       ) => {
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(x, y, w, h, r);
-        } else {
-          ctx.rect(x, y, w, h);
-        }
         if (fill) {
           ctx.fillStyle = fill;
-          ctx.fill();
+          ctx.fillRect(x, y, w, h);
         }
         if (stroke) {
           ctx.strokeStyle = stroke;
           ctx.lineWidth = lineWidth;
-          ctx.stroke();
+          ctx.strokeRect(x, y, w, h);
         }
       };
 
-      const drawCrosshair = (cx: number, cy: number, size = 10, color = '#94a3b8') => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(cx - size, cy);
-        ctx.lineTo(cx + size, cy);
-        ctx.moveTo(cx, cy - size);
-        ctx.lineTo(cx, cy + size);
-        ctx.stroke();
-      };
-
-      // 5. Draw Dossier Background
-      ctx.fillStyle = '#ffffff';
+      // Paper background + architectural framing rule
+      ctx.fillStyle = P.bg;
       ctx.fillRect(0, 0, width, totalHeight);
+      drawBox(36, 36, width - 72, totalHeight - 72, undefined, P.line, 2);
 
-      // Subtle Outer Framing & Corner Crosshairs
-      drawRoundRect(35, 35, width - 70, totalHeight - 70, 0, undefined, '#e2e8f0', 2);
-      drawCrosshair(35, 35);
-      drawCrosshair(width - 35, 35);
-      drawCrosshair(35, totalHeight - 35);
-      drawCrosshair(width - 35, totalHeight - 35);
+      let currentY = 60;
 
-      let currentY = 55;
-
-      // 6. Header & Classification Bar
-      // Dossier Pill Tag
-      drawRoundRect(margin, currentY, 440, 36, 6, '#0f172a');
-      ctx.font = 'bold 15px monospace';
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
+      // Top Monograph Masthead
+      ctx.fillStyle = P.accent;
+      ctx.fillRect(margin, currentY + 10, 14, 14);
+      ctx.font = '600 16px monospace';
+      ctx.fillStyle = P.ink;
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('FORECASTER // EXPEDITION DOSSIER', margin + 220, currentY + 18);
+      ctx.fillText('FORECASTER. // ROUTE WEATHER CUE SHEET', margin + 28, currentY + 18);
 
-      // Classification Stamp
-      drawRoundRect(margin + 460, currentY, 340, 36, 6, '#eff6ff', '#bfdbfe', 1.5);
-      ctx.font = 'bold 14px monospace';
-      ctx.fillStyle = '#2563eb';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('DISPATCH CLASSIFICATION: ACTIVE', margin + 630, currentY + 18);
-
-      // Date and UTC Time (Right-aligned)
       ctx.font = '15px monospace';
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = P.muted;
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`TIMESTAMP: ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`, width - margin, currentY + 18);
+      ctx.fillText(
+        `GENERATED ${new Date().toISOString().replace('T', ' ').slice(0, 16)} UTC`,
+        width - margin,
+        currentY + 18
+      );
 
-      currentY += 65;
+      currentY += 56;
 
-      // Big Title
-      ctx.font = 'bold 44px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#0f172a';
+      // Title
+      ctx.font = '600 46px Inter, system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = P.ink;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText('METEOROLOGICAL EXPEDITION REPORT', margin, currentY);
+      ctx.fillText(route.name, margin, currentY);
 
-      currentY += 58;
+      currentY += 62;
 
-      // Route Info Card
-      const routeCardHeight = 100;
-      drawRoundRect(margin, currentY, contentWidth, routeCardHeight, 10, '#f8fafc', '#cbd5e1', 1.5);
+      // Route Spec Strip
+      const routeCardHeight = 92;
+      drawBox(margin, currentY, contentWidth, routeCardHeight, P.surface, P.lineStrong, 1.5);
+      ctx.fillStyle = P.accent;
+      ctx.fillRect(margin, currentY, 6, routeCardHeight);
 
-      // Left Accent Strip on Route Card
-      drawRoundRect(margin, currentY, 8, routeCardHeight, 4, '#2563eb');
-
-      // Route Name
-      ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#0f172a';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(route.name, margin + 28, currentY + 36);
-
-      // Telemetry Chips
       const routeStats = [
-        `DISTANCE: ${formatDistance(route.totalDistance, settings.units)}`,
-        `ELEVATION GAIN: +${formatElevation(route.totalElevationGain || 0, settings.units)}`,
-        `WAYPOINTS: ${forecasts.length} SAMPLED`,
-        `INTERVAL: ${settings.forecastInterval} MIN`,
-        `MODEL: MULTI-SOURCE ENSEMBLE`
+        `DIST ${formatDistance(route.totalDistance, settings.units)}`,
+        `CLIMB +${formatElevation(route.totalElevationGain || 0, settings.units)}`,
+        `WAYPOINTS ${forecasts.length}`,
+        `STEP ${formatDistance(settings.forecastInterval, settings.units)}`,
+        `MULTI-MODEL ENSEMBLE`,
       ];
 
-      ctx.font = '15px monospace';
-      ctx.fillStyle = '#475569';
+      ctx.font = '500 16px monospace';
+      ctx.fillStyle = P.ink;
       ctx.textBaseline = 'middle';
-      ctx.fillText(routeStats.join('   •   '), margin + 28, currentY + 74);
+      ctx.fillText(routeStats.join('   ·   '), margin + 28, currentY + routeCardHeight / 2);
 
       currentY += routeCardHeight + 50;
 
-      // 7. Executive Metric Cards Grid
+      // 01. Metrics Grid
       if (exportOptions.includeStatistics) {
-        ctx.font = 'bold 20px monospace';
-        ctx.fillStyle = '#334155';
+        ctx.font = '600 18px monospace';
+        ctx.fillStyle = P.ink;
         ctx.textAlign = 'left';
-        ctx.fillText('SECTION 01 // AGGREGATED METEOROLOGICAL METRICS', margin, currentY);
+        ctx.fillText('01 · AGGREGATED METEOROLOGICAL METRICS', margin, currentY);
 
-        currentY += 18;
+        currentY += 24;
 
-        const cardGap = 24;
+        const cardGap = 20;
         const cardWidth = (contentWidth - 3 * cardGap) / 4;
-        const cardHeight = 160;
+        const cardHeight = 156;
 
         const metricCards = [
           {
-            title: 'TEMPERATURE SPECTRUM',
+            title: 'TEMPERATURE',
             main: `${formatTemperature(stats.minTemp, settings.units)} → ${formatTemperature(stats.maxTemp, settings.units)}`,
-            sub: `Mean: ${formatTemperature(stats.avgTemp, settings.units)} (Feels: ${formatTemperature(stats.minFeels, settings.units)})`,
-            accent: '#3b82f6',
+            sub: `Avg ${formatTemperature(stats.avgTemp, settings.units)} · Min feels ${formatTemperature(stats.minFeels, settings.units)}`,
+            accent: P.accent,
           },
           {
-            title: 'WIND VELOCITY DYNAMICS',
+            title: 'WIND VELOCITY',
             main: `Max ${formatWindSpeed(stats.maxWind, settings.units)}`,
-            sub: `Mean: ${formatWindSpeed(stats.avgWind, settings.units)} | Sustained gusts`,
-            accent: '#06b6d4',
+            sub: `Avg ${formatWindSpeed(stats.avgWind, settings.units)} sustained`,
+            accent: P.tail,
           },
           {
-            title: 'PRECIPITATION PROFILE',
+            title: 'PRECIPITATION',
             main: `${formatPrecipitation(stats.totalPrecip, settings.units)}`,
-            sub: `${stats.rainyPoints} of ${forecasts.length} points precip risk`,
-            accent: '#8b5cf6',
+            sub: `${stats.rainyPoints} / ${forecasts.length} waypoints wet`,
+            accent: P.rain,
           },
           {
-            title: 'BAROMETRIC & HUMIDITY',
+            title: 'ATMOSPHERIC',
             main: `${formatPressure(stats.minPressure, settings.units)}`,
-            sub: `Mean Rel. Humidity: ${stats.avgHumidity.toFixed(0)}%`,
-            accent: '#10b981',
-          }
+            sub: `Avg humidity ${stats.avgHumidity.toFixed(0)}%`,
+            accent: P.ink,
+          },
         ];
 
         metricCards.forEach((card, idx) => {
           const cardX = margin + idx * (cardWidth + cardGap);
-          drawRoundRect(cardX, currentY, cardWidth, cardHeight, 10, '#f8fafc', '#e2e8f0', 1.5);
-          drawRoundRect(cardX, currentY, 6, cardHeight, 3, card.accent);
+          drawBox(cardX, currentY, cardWidth, cardHeight, P.surface, P.line, 1.5);
+          ctx.fillStyle = card.accent;
+          ctx.fillRect(cardX, currentY, cardWidth, 4);
 
-          // Card Title
-          ctx.font = 'bold 13px monospace';
-          ctx.fillStyle = '#64748b';
+          ctx.font = '600 13px monospace';
+          ctx.fillStyle = P.muted;
           ctx.textAlign = 'left';
-          ctx.fillText(card.title, cardX + 22, currentY + 32);
+          ctx.fillText(card.title, cardX + 22, currentY + 34);
 
-          // Card Main Value
-          ctx.font = 'bold 30px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = '#0f172a';
-          ctx.fillText(card.main, cardX + 22, currentY + 80);
+          ctx.font = '600 30px Inter, system-ui, sans-serif';
+          ctx.fillStyle = P.ink;
+          ctx.fillText(card.main, cardX + 22, currentY + 82);
 
-          // Card Subtext
-          ctx.font = '14px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = '#64748b';
-          ctx.fillText(card.sub, cardX + 22, currentY + 120);
+          ctx.font = '14px monospace';
+          ctx.fillStyle = P.inkSoft;
+          ctx.fillText(card.sub, cardX + 22, currentY + 124);
         });
 
-        currentY += cardHeight + 45;
+        currentY += cardHeight + 48;
       }
 
-      // 8. Alerts Banner (if any)
+      // Alerts
       if (exportOptions.includeAlerts && uniqueAlerts.length > 0) {
-        ctx.font = 'bold 20px monospace';
-        ctx.fillStyle = '#b45309';
+        ctx.font = '600 18px monospace';
+        ctx.fillStyle = P.accent;
         ctx.textAlign = 'left';
-        ctx.fillText('CRITICAL WEATHER NOTICES & ADVISORIES', margin, currentY);
+        ctx.fillText('WEATHER ADVISORIES', margin, currentY);
 
-        currentY += 18;
+        currentY += 22;
 
         uniqueAlerts.slice(0, 2).forEach((alert) => {
-          const alertHeight = 85;
-          drawRoundRect(margin, currentY, contentWidth, alertHeight, 8, '#fffbeb', '#fde68a', 1.5);
-          drawRoundRect(margin, currentY, 6, alertHeight, 3, '#f59e0b');
+          const alertHeight = 84;
+          drawBox(margin, currentY, contentWidth, alertHeight, P.surface, P.accent, 1.5);
+          ctx.fillStyle = P.accent;
+          ctx.fillRect(margin, currentY, 6, alertHeight);
 
-          ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = '#92400e';
+          ctx.font = '600 17px monospace';
+          ctx.fillStyle = P.accent;
           ctx.textAlign = 'left';
-          ctx.fillText(`⚠️ ${alert.title.toUpperCase()} (${alert.severity.toUpperCase()})`, margin + 24, currentY + 32);
+          ctx.fillText(
+            `${alert.title.toUpperCase()} (${alert.severity.toUpperCase()})`,
+            margin + 24,
+            currentY + 30
+          );
 
-          ctx.font = '15px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = '#78350f';
-          const truncatedDesc = alert.description.length > 180 ? `${alert.description.substring(0, 180)}...` : alert.description;
-          ctx.fillText(truncatedDesc, margin + 24, currentY + 62);
+          ctx.font = '15px Inter, system-ui, sans-serif';
+          ctx.fillStyle = P.ink;
+          const truncatedDesc =
+            alert.description.length > 180
+              ? `${alert.description.substring(0, 180)}…`
+              : alert.description;
+          ctx.fillText(truncatedDesc, margin + 24, currentY + 60);
 
           currentY += alertHeight + 14;
         });
@@ -558,117 +524,224 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
         currentY += 30;
       }
 
-      // 9. Weather Chart Section (Full 2200px content width!)
-      if (exportOptions.includeCharts && chartCanvas) {
-        ctx.font = 'bold 20px monospace';
-        ctx.fillStyle = '#334155';
+      // 02. Weather Chart Section
+      if (exportOptions.includeCharts) {
+        ctx.font = '600 18px monospace';
+        ctx.fillStyle = P.ink;
         ctx.textAlign = 'left';
-        ctx.fillText('SECTION 02 // MULTI-VARIATE WEATHER & ELEVATION DYNAMICS', margin, currentY);
+        ctx.fillText('02 · ELEVATION & THERMAL CURVES', margin, currentY);
 
-        ctx.font = '14px monospace';
-        ctx.fillStyle = '#64748b';
-        ctx.textAlign = 'right';
-        ctx.fillText(`RESOLVED ALONG ${formatDistance(route.totalDistance, settings.units)} EXPEDITION TRACK`, width - margin, currentY);
-
-        currentY += 18;
+        currentY += 24;
 
         const chartBoxHeight = chartDrawHeight + 40;
-        drawRoundRect(margin, currentY, contentWidth, chartBoxHeight, 10, '#ffffff', '#cbd5e1', 1.5);
+        drawBox(margin, currentY, contentWidth, chartBoxHeight, P.bg, P.lineStrong, 1.5);
 
-        try {
-          ctx.drawImage(chartCanvas, margin + 20, currentY + 20, contentWidth - 40, chartDrawHeight);
-        } catch (err) {
-          console.warn('Could not draw chart to canvas:', err);
-        }
+        if (chartCanvas) {
+          try {
+            ctx.drawImage(chartCanvas, margin + 20, currentY + 20, contentWidth - 40, chartDrawHeight);
+          } catch (err) {
+            console.warn('Could not draw chart to canvas:', err);
+          }
+        } else if (forecasts.length >= 2) {
+          const cx = margin + 80;
+          const cy = currentY + 50;
+          const cw = contentWidth - 160;
+          const ch = chartDrawHeight - 90;
+          const maxD = Math.max(route.totalDistance, 1);
 
-        currentY += chartBoxHeight + 45;
-      }
+          ctx.strokeStyle = P.line;
+          ctx.lineWidth = 1;
+          for (let g = 0; g <= 4; g++) {
+            const gy = cy + (ch / 4) * g;
+            ctx.beginPath();
+            ctx.moveTo(cx, gy);
+            ctx.lineTo(cx + cw, gy);
+            ctx.stroke();
+          }
 
-      // 10. Tactical Satellite Radar / Map Section (Full 2200px content width!)
-      if (exportOptions.includeMap && mapCanvas) {
-        ctx.font = 'bold 20px monospace';
-        ctx.fillStyle = '#334155';
-        ctx.textAlign = 'left';
-        ctx.fillText('SECTION 03 // TACTICAL ROUTE RADAR & WAYPOINT TOPOGRAPHY', margin, currentY);
-
-        ctx.font = '14px monospace';
-        ctx.fillStyle = '#64748b';
-        ctx.textAlign = 'right';
-        ctx.fillText('CARTOGRAPHIC SYSTEM: WGS 84 / OPENLAYERS', width - margin, currentY);
-
-        currentY += 18;
-
-        const mapBoxHeight = mapDrawHeight + 75;
-        drawRoundRect(margin, currentY, contentWidth, mapBoxHeight, 10, '#ffffff', '#cbd5e1', 1.5);
-
-        try {
-          ctx.drawImage(mapCanvas, margin + 20, currentY + 20, contentWidth - 40, mapDrawHeight);
-        } catch (err) {
-          console.warn('Could not draw map to canvas:', err);
-        }
-
-        // Map Legend Strip
-        const legendY = currentY + mapDrawHeight + 46;
-        const legendItems = [
-          { color: '#3b82f6', label: 'Cold (< 0°C)' },
-          { color: '#06b6d4', label: 'Cool (0-10°C)' },
-          { color: '#10b981', label: 'Mild (10-25°C)' },
-          { color: '#f97316', label: 'Warm (25-35°C)' },
-          { color: '#ef4444', label: 'Hot (> 35°C)' },
-        ];
-
-        let legendX = margin + 35;
-        ctx.font = 'bold 13px monospace';
-        ctx.fillStyle = '#64748b';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('MAP LEGEND:', legendX, legendY);
-        legendX += 110;
-
-        legendItems.forEach((item) => {
+          const elevs = route.points.map((p) => p.elevation ?? 0);
+          const minEl = Math.min(...elevs);
+          const maxEl = Math.max(...elevs);
+          const elSpan = Math.max(maxEl - minEl, 50);
           ctx.beginPath();
-          ctx.arc(legendX + 6, legendY, 6, 0, Math.PI * 2);
-          ctx.fillStyle = item.color;
+          ctx.moveTo(cx, cy + ch);
+          route.points.forEach((p) => {
+            const px = cx + (p.distance / maxD) * cw;
+            const py = cy + ch - (((p.elevation ?? minEl) - minEl) / elSpan) * (ch * 0.65);
+            ctx.lineTo(px, py);
+          });
+          ctx.lineTo(cx + cw, cy + ch);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(194, 53, 43, 0.14)';
           ctx.fill();
 
-          ctx.font = '13px system-ui, -apple-system, sans-serif';
-          ctx.fillStyle = '#475569';
-          ctx.fillText(item.label, legendX + 18, legendY);
-          legendX += ctx.measureText(item.label).width + 38;
-        });
+          const minT = Math.min(...temps) - 2;
+          const maxT = Math.max(...temps) + 2;
+          const tSpan = Math.max(maxT - minT, 4);
+          ctx.beginPath();
+          ctx.strokeStyle = P.accent;
+          ctx.lineWidth = 4;
+          forecasts.forEach((f, idx) => {
+            const px = cx + (f.routePoint.distance / maxD) * cw;
+            const py = cy + ch - ((f.weather.temp - minT) / tSpan) * ch;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
 
-        currentY += mapBoxHeight + 45;
+          ctx.beginPath();
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = P.ink;
+          ctx.lineWidth = 2.5;
+          forecasts.forEach((f, idx) => {
+            const px = cx + (f.routePoint.distance / maxD) * cw;
+            const py = cy + ch - ((f.weather.feels_like - minT) / tSpan) * ch;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '600 14px monospace';
+          ctx.fillStyle = P.accent;
+          ctx.textAlign = 'left';
+          ctx.fillText(
+            `■ AIR TEMP (${formatTemperature(stats.minTemp, settings.units)} – ${formatTemperature(stats.maxTemp, settings.units)})`,
+            cx,
+            cy - 14
+          );
+          ctx.fillStyle = P.ink;
+          ctx.fillText(`--- FEELS LIKE`, cx + 430, cy - 14);
+          ctx.fillStyle = P.muted;
+          ctx.fillText(
+            `▲ ELEVATION (${formatElevation(minEl, settings.units)} – ${formatElevation(maxEl, settings.units)})`,
+            cx + 650,
+            cy - 14
+          );
+
+          ctx.textAlign = 'center';
+          for (let k = 0; k <= 4; k++) {
+            const frac = k / 4;
+            ctx.fillText(formatDistance(maxD * frac, settings.units), cx + cw * frac, cy + ch + 28);
+          }
+        }
+
+        currentY += chartBoxHeight + 48;
       }
 
-      // 11. Key Waypoint Meteorological Telemetry Table
-      if (exportOptions.includeWeatherDetails && sampleIndices.length > 0) {
-        ctx.font = 'bold 20px monospace';
-        ctx.fillStyle = '#334155';
+      // 03. Map Schematic
+      if (exportOptions.includeMap) {
+        ctx.font = '600 18px monospace';
+        ctx.fillStyle = P.ink;
         ctx.textAlign = 'left';
-        ctx.fillText('SECTION 04 // KEY WAYPOINT METEOROLOGICAL TELEMETRY', margin, currentY);
+        ctx.fillText('03 · ROUTE CARTOGRAPHY & WAYPOINTS', margin, currentY);
 
-        currentY += 18;
+        currentY += 24;
+
+        const mapBoxHeight = mapDrawHeight + 70;
+        drawBox(margin, currentY, contentWidth, mapBoxHeight, P.bg, P.lineStrong, 1.5);
+
+        if (mapCanvas) {
+          try {
+            ctx.drawImage(mapCanvas, margin + 20, currentY + 20, contentWidth - 40, mapDrawHeight);
+          } catch (err) {
+            console.warn('Could not draw map to canvas:', err);
+          }
+        } else if (route.points.length >= 2) {
+          const mx = margin + 20;
+          const my = currentY + 20;
+          const mw = contentWidth - 40;
+          const mh = mapDrawHeight;
+          drawBox(mx, my, mw, mh, P.surface, P.line, 1);
+
+          const lats = route.points.map((p) => p.lat);
+          const lons = route.points.map((p) => p.lon);
+          const minLat = Math.min(...lats);
+          const maxLat = Math.max(...lats);
+          const minLon = Math.min(...lons);
+          const maxLon = Math.max(...lons);
+          const latSpan = Math.max(maxLat - minLat, 0.005);
+          const lonSpan = Math.max(maxLon - minLon, 0.005);
+          const pad = 70;
+          const scale = Math.min((mw - pad * 2) / lonSpan, (mh - pad * 2) / latSpan);
+          const offsetX = mx + (mw - lonSpan * scale) / 2;
+          const offsetY = my + (mh - latSpan * scale) / 2;
+          const proj = (lat: number, lon: number) => ({
+            x: offsetX + (lon - minLon) * scale,
+            y: offsetY + (maxLat - lat) * scale,
+          });
+
+          ctx.beginPath();
+          ctx.strokeStyle = P.accent;
+          ctx.lineWidth = 5;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          route.points.forEach((p, idx) => {
+            const pt = proj(p.lat, p.lon);
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.stroke();
+
+          forecasts.forEach((f) => {
+            const pt = proj(f.routePoint.lat, f.routePoint.lon);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+            ctx.fillStyle = P.ink;
+            ctx.fill();
+            ctx.strokeStyle = P.bg;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.font = '600 14px monospace';
+            ctx.fillStyle = P.ink;
+            ctx.textAlign = 'center';
+            ctx.fillText(formatTemperature(f.weather.temp, settings.units), pt.x, pt.y - 16);
+          });
+        }
+
+        const legendY = currentY + mapDrawHeight + 44;
+        ctx.font = '500 13px monospace';
+        ctx.fillStyle = P.muted;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          'PROJECTION: EPSG:4326 (WGS 84)   ·   TIME-ALIGNED OPEN-METEO WAYPOINT FIXES',
+          margin + 24,
+          legendY
+        );
+
+        currentY += mapBoxHeight + 48;
+      }
+
+      // 04. Waypoint Cue Table
+      if (exportOptions.includeWeatherDetails && sampleIndices.length > 0) {
+        ctx.font = '600 18px monospace';
+        ctx.fillStyle = P.ink;
+        ctx.textAlign = 'left';
+        ctx.fillText('04 · WAYPOINT WEATHER CUE SHEET', margin, currentY);
+
+        currentY += 24;
 
         const tableHeight = 55 + sampleIndices.length * 50;
-        drawRoundRect(margin, currentY, contentWidth, tableHeight, 10, '#ffffff', '#cbd5e1', 1.5);
+        drawBox(margin, currentY, contentWidth, tableHeight, P.bg, P.lineStrong, 1.5);
+        drawBox(margin, currentY, contentWidth, 55, P.surface, P.lineStrong, 1);
 
-        // Table Header Row
-        drawRoundRect(margin, currentY, contentWidth, 55, 10, '#f1f5f9', '#cbd5e1', 1);
-        ctx.font = 'bold 14px monospace';
-        ctx.fillStyle = '#475569';
+        ctx.font = '600 14px monospace';
+        ctx.fillStyle = P.ink;
         ctx.textAlign = 'left';
 
         const colX = [
-          margin + 24,       // Point #
-          margin + 120,      // Distance
-          margin + 320,      // Elevation
-          margin + 520,      // Temperature
-          margin + 740,      // Feels Like
-          margin + 960,      // Wind Speed
-          margin + 1240,     // Humidity
-          margin + 1480,     // Pressure
-          margin + 1720,     // Precipitation
-          margin + 1960      // Conditions
+          margin + 24,
+          margin + 120,
+          margin + 320,
+          margin + 520,
+          margin + 740,
+          margin + 960,
+          margin + 1240,
+          margin + 1480,
+          margin + 1720,
+          margin + 1960,
         ];
 
         ctx.fillText('#', colX[0], currentY + 34);
@@ -677,7 +750,7 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
         ctx.fillText('TEMP', colX[3], currentY + 34);
         ctx.fillText('FEELS', colX[4], currentY + 34);
         ctx.fillText('WIND', colX[5], currentY + 34);
-        ctx.fillText('HUMIDITY', colX[6], currentY + 34);
+        ctx.fillText('HUMID', colX[6], currentY + 34);
         ctx.fillText('PRESSURE', colX[7], currentY + 34);
         ctx.fillText('PRECIP', colX[8], currentY + 34);
         ctx.fillText('CONDITIONS', colX[9], currentY + 34);
@@ -686,15 +759,12 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
 
         sampleIndices.forEach((fIdx, rowIdx) => {
           const item = forecasts[fIdx];
-          const isEven = rowIdx % 2 === 0;
-
-          if (isEven) {
-            ctx.fillStyle = '#f8fafc';
+          if (rowIdx % 2 === 1) {
+            ctx.fillStyle = P.surface;
             ctx.fillRect(margin + 1, rowY, contentWidth - 2, 50);
           }
 
-          // Row divider line
-          ctx.strokeStyle = '#e2e8f0';
+          ctx.strokeStyle = P.line;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(margin, rowY + 50);
@@ -702,18 +772,21 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
           ctx.stroke();
 
           ctx.font = '14px monospace';
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = P.ink;
 
-          const ptNumber = `P-${String(fIdx + 1).padStart(2, '0')}`;
+          const ptNumber = String(fIdx + 1).padStart(2, '0');
           const distStr = formatDistance(item.routePoint.distance, settings.units);
-          const elevStr = item.routePoint.elevation ? formatElevation(item.routePoint.elevation, settings.units) : '—';
+          const elevStr = item.routePoint.elevation
+            ? formatElevation(item.routePoint.elevation, settings.units)
+            : '—';
           const tempStr = formatTemperature(item.weather.temp, settings.units);
           const feelsStr = formatTemperature(item.weather.feels_like, settings.units);
           const windStr = formatWindSpeed(item.weather.wind_speed, settings.units);
-          const humStr = `${item.weather.humidity}%`;
+          const humStr = `${Math.round(item.weather.humidity)}%`;
           const pressStr = formatPressure(item.weather.pressure, settings.units);
-          const precipVal = (item.weather.rain?.['1h'] || item.weather.snow?.['1h'] || 0);
-          const precipStr = precipVal > 0 ? formatPrecipitation(precipVal, settings.units) : '0.0 mm';
+          const precipVal = item.weather.rain?.['1h'] || item.weather.snow?.['1h'] || 0;
+          const precipStr =
+            precipVal > 0 ? formatPrecipitation(precipVal, settings.units) : '0.0 mm';
           const condStr = (item.weather.weather[0]?.description || 'Clear').slice(0, 18);
 
           ctx.fillText(ptNumber, colX[0], rowY + 32);
@@ -730,11 +803,11 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
           rowY += 50;
         });
 
-        currentY += tableHeight + 45;
+        currentY += tableHeight + 48;
       }
 
-      // 12. Archival Dossier Footer
-      ctx.strokeStyle = '#cbd5e1';
+      // Archival Footer
+      ctx.strokeStyle = P.lineStrong;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(margin, currentY);
@@ -742,40 +815,43 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
       ctx.stroke();
 
       currentY += 30;
-
-      ctx.font = 'bold 15px monospace';
-      ctx.fillStyle = '#475569';
+      ctx.font = '600 15px monospace';
+      ctx.fillStyle = P.ink;
       ctx.textAlign = 'left';
-      ctx.fillText('FORECASTER DOSSIER v2.5 // TACTICAL EXPEDITION DISPATCH SYSTEM', margin, currentY);
+      ctx.fillText('FORECASTER. // FILIPPSH ROUTE WEATHER ARCHIVE', margin, currentY);
 
-      ctx.font = '14px monospace';
-      ctx.fillStyle = '#64748b';
-      ctx.textAlign = 'left';
-      ctx.fillText('GEODETIC DATUM: EPSG:4326 (WGS 84) • ULTRA-HIGH RESOLUTION EXPORT (2400 PX • 300 DPI READY)', margin, currentY + 24);
+      ctx.font = '13px monospace';
+      ctx.fillStyle = P.muted;
+      ctx.fillText(
+        'WGS 84 · 2400 PX PRINT-READY MONOGRAPH EXPORT',
+        margin,
+        currentY + 24
+      );
 
-      ctx.font = 'bold 14px monospace';
-      ctx.fillStyle = '#059669';
       ctx.textAlign = 'right';
-      ctx.fillText(`INTEGRITY VERIFIED // ID-${Date.now().toString(36).toUpperCase()}`, width - margin, currentY + 10);
+      ctx.fillStyle = P.accent;
+      ctx.fillText(`REF-${Date.now().toString(36).toUpperCase()}`, width - margin, currentY + 12);
 
       setExportProgress(90);
 
-      // 13. High-Quality Lossless PNG Output
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `dossier-report-${route.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}-${Date.now()}.png`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
-          toast.success('High-resolution dossier image exported successfully!');
-          setExportProgress(100);
-        }
-      }, 'image/png', 1.0);
-
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `forecaster-${route.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}-${Date.now()}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            toast.success('2400px Monograph PNG sheet exported');
+            setExportProgress(100);
+          }
+        },
+        'image/png',
+        1.0
+      );
     } catch (error) {
       console.error('PNG export error:', error);
       toast.error('Failed to export weather forecast image');
@@ -785,181 +861,156 @@ export function UnifiedExport({ route, forecasts, settings, className }: Unified
     }
   };
 
+  const tabTriggerCls =
+    'h-8 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--ink-soft)] rounded-none data-[state=active]:bg-[var(--ink)] data-[state=active]:text-[var(--bg)] data-[state=active]:shadow-none transition-colors cursor-pointer';
+
   return (
-    <div className={cn("rounded-2xl border border-[#453A2E] bg-[#16120F]/90 p-5 font-mono text-xs text-[#F5F2EB] shadow-2xl", className)}>
-      <div className="flex items-center justify-between mb-4 border-b border-[#453A2E]/70 pb-3">
+    <div
+      className={cn(
+        'border border-[var(--line-strong)] bg-[var(--bg)] p-5 text-[var(--ink)]',
+        className
+      )}
+    >
+      <div className="flex items-center justify-between mb-4 border-b border-[var(--line)] pb-3">
         <div>
-          <div className="flex items-center gap-2 font-bold text-sm tracking-wider text-[#F5F2EB]">
-            <Download className="h-4 w-4 text-[#E5A93C]" />
-            <span>EXPEDITION DOSSIER EXPORT</span>
+          <div className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.06em]">
+            <Download className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span>Cue Sheet &amp; Data Export</span>
           </div>
-          <p className="text-[11px] text-[#A89F91] mt-1">
-            Export synoptic meteorological packages in multiple secure formats
+          <p className="text-[12.5px] text-[var(--muted)] mt-0.5">
+            Download printable route briefs or structured weather data
           </p>
         </div>
       </div>
 
-      <div>
-        <Tabs defaultValue="reports" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 h-auto p-1 bg-[#1C1814] border border-[#453A2E] rounded-xl mb-4">
-            <TabsTrigger
-              value="reports"
-              className="py-1.5 text-xs text-[#A89F91] data-[state=active]:bg-[#E5A93C]/20 data-[state=active]:text-[#E5A93C] data-[state=active]:border data-[state=active]:border-[#E5A93C]/50 rounded-lg transition-all"
+      <Tabs defaultValue="reports" className="w-full">
+        <TabsList className="grid w-full grid-cols-3 h-auto p-0 bg-[var(--bg)] border border-[var(--line-strong)] rounded-none mb-4 divide-x divide-[var(--line)]">
+          <TabsTrigger value="reports" className={tabTriggerCls}>
+            Reports
+          </TabsTrigger>
+          <TabsTrigger value="data" className={tabTriggerCls}>
+            Raw Data
+          </TabsTrigger>
+          <TabsTrigger value="options" className={tabTriggerCls}>
+            Options
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="reports" className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleExportHTML}
+              disabled={isExporting}
+              className="mono-btn h-10"
             >
-              Reports
-            </TabsTrigger>
-            <TabsTrigger
-              value="data"
-              className="py-1.5 text-xs text-[#A89F91] data-[state=active]:bg-[#E5A93C]/20 data-[state=active]:text-[#E5A93C] data-[state=active]:border data-[state=active]:border-[#E5A93C]/50 rounded-lg transition-all"
+              <FileText className="h-4 w-4" />
+              <span>Export HTML Report</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportPDF}
+              disabled={isExporting}
+              className="mono-btn mono-btn-primary h-10"
             >
-              Data
-            </TabsTrigger>
-            <TabsTrigger
-              value="options"
-              className="py-1.5 text-xs text-[#A89F91] data-[state=active]:bg-[#E5A93C]/20 data-[state=active]:text-[#E5A93C] data-[state=active]:border data-[state=active]:border-[#E5A93C]/50 rounded-lg transition-all"
+              <FileText className="h-4 w-4" />
+              <span>{isExporting ? 'Generating…' : 'Export PDF Cue Sheet'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportPNG}
+              disabled={isExporting}
+              className="mono-btn h-10 md:col-span-2"
             >
-              Options
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="reports" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Button
-                onClick={handleExportHTML}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#82937D]/20 hover:bg-[#82937D]/30 border border-[#82937D]/50 text-[#82937D] rounded-xl font-mono text-xs py-2.5 transition-all cursor-pointer"
-              >
-                <FileText className="h-4 w-4" />
-                Export HTML Dossier
-              </Button>
-
-              <Button
-                onClick={handleExportPDF}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#E5A93C] hover:bg-[#d4972e] text-[#12100E] font-bold rounded-xl font-mono text-xs py-2.5 shadow-[0_0_15px_rgba(229,169,60,0.25)] transition-all cursor-pointer"
-              >
-                <FileText className="h-4 w-4" />
-                {isExporting ? 'Generating...' : 'Export PDF Report'}
-              </Button>
-
-              <Button
-                onClick={handleExportPNG}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] text-[#F5F2EB] rounded-xl font-mono text-xs py-2.5 transition-all cursor-pointer col-span-1 md:col-span-2"
-              >
-                <ImageIcon className="h-4 w-4 text-[#E5A93C]" />
-                Export 2400px High-Res Image Dossier
-              </Button>
-            </div>
-
-            {isExporting && exportProgress > 0 && (
-              <div className="space-y-2 p-3 rounded-xl bg-[#1C1814] border border-[#453A2E]">
-                <div className="flex items-center gap-2 text-xs text-[#E5A93C]">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Compiling expedition dossier: {exportProgress}%
-                </div>
-                <Progress value={exportProgress} className="w-full bg-[#12100E]" />
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="data" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <Button
-                onClick={handleExportCSV}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] text-[#F5F2EB] rounded-xl font-mono text-xs py-2.5 transition-all cursor-pointer"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-[#82937D]" />
-                CSV Data
-              </Button>
-
-              <Button
-                onClick={handleExportJSON}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] text-[#F5F2EB] rounded-xl font-mono text-xs py-2.5 transition-all cursor-pointer"
-              >
-                <FileCode className="h-4 w-4 text-[#E5A93C]" />
-                JSON Payload
-              </Button>
-
-              <Button
-                onClick={handleExportGeoJSON}
-                disabled={isExporting}
-                className="flex items-center justify-center gap-2 bg-[#1C1814] hover:bg-[#251F19] border border-[#453A2E] text-[#F5F2EB] rounded-xl font-mono text-xs py-2.5 transition-all cursor-pointer"
-              >
-                <FileCode className="h-4 w-4 text-[#82937D]" />
-                GeoJSON Track
-              </Button>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="options" className="space-y-3">
-            <div className="space-y-2.5 p-3 rounded-xl bg-[#1C1814] border border-[#453A2E]/70">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="include-charts" className="text-xs text-[#F5F2EB] cursor-pointer">Include Elevation & Weather Curves</Label>
-                <Switch
-                  id="include-charts"
-                  checked={exportOptions.includeCharts}
-                  onCheckedChange={(checked) => handleExportOptionChange('includeCharts', checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="include-map" className="text-xs text-[#F5F2EB] cursor-pointer">Include Map Geometry</Label>
-                <Switch
-                  id="include-map"
-                  checked={exportOptions.includeMap}
-                  onCheckedChange={(checked) => handleExportOptionChange('includeMap', checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="include-details" className="text-xs text-[#F5F2EB] cursor-pointer">Include Waypoint Telemetry Table</Label>
-                <Switch
-                  id="include-details"
-                  checked={exportOptions.includeWeatherDetails}
-                  onCheckedChange={(checked) => handleExportOptionChange('includeWeatherDetails', checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="include-alerts" className="text-xs text-[#F5F2EB] cursor-pointer">Include Synoptic Alerts</Label>
-                <Switch
-                  id="include-alerts"
-                  checked={exportOptions.includeAlerts}
-                  onCheckedChange={(checked) => handleExportOptionChange('includeAlerts', checked)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="include-statistics" className="text-xs text-[#F5F2EB] cursor-pointer">Include Aggregate Statistics</Label>
-                <Switch
-                  id="include-statistics"
-                  checked={exportOptions.includeStatistics}
-                  onCheckedChange={(checked) => handleExportOptionChange('includeStatistics', checked)}
-                />
-              </div>
-            </div>
-          </TabsContent>
-        </Tabs>
-
-        {/* Hidden canvas for PNG generation */}
-        <canvas
-          ref={canvasRef}
-          className="hidden"
-          aria-hidden="true"
-        />
-
-        <div className="mt-4 pt-3 border-t border-[#453A2E]/70 text-[11px] text-[#A89F91]">
-          <div className="flex items-center gap-1.5 mb-1.5 text-[#82937D]">
-            <CheckCircle className="h-3.5 w-3.5" />
-            <span className="font-bold uppercase">Supported Formats:</span>
+              <ImageIcon className="h-4 w-4 text-[var(--accent)]" />
+              <span>Export 2400px Monograph PNG Sheet</span>
+            </button>
           </div>
-          <p className="leading-relaxed">
-            HTML (interactive standalone), PDF (briefing ready), PNG (2400px ultra-high resolution @ 300 DPI), CSV, JSON, and GeoJSON.
-          </p>
-        </div>
+
+          {isExporting && exportProgress > 0 && (
+            <div className="space-y-2 p-3 border border-[var(--line-strong)] bg-[var(--surface)] font-mono text-xs">
+              <div className="flex items-center gap-2 text-[var(--ink)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                <span>Compiling export: {exportProgress}%</span>
+              </div>
+              <Progress value={exportProgress} className="w-full" />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="data" className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={isExporting}
+              className="mono-btn h-10"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-[var(--meteo-tail)]" />
+              <span>CSV Table</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportJSON}
+              disabled={isExporting}
+              className="mono-btn h-10"
+            >
+              <FileCode className="h-4 w-4 text-[var(--accent)]" />
+              <span>JSON Payload</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportGeoJSON}
+              disabled={isExporting}
+              className="mono-btn h-10"
+            >
+              <FileCode className="h-4 w-4 text-[var(--meteo-rain)]" />
+              <span>GeoJSON Track</span>
+            </button>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="options" className="space-y-3">
+          <div className="divide-y divide-[var(--line)] border border-[var(--line-strong)] bg-[var(--surface)]/45">
+            {(
+              [
+                ['includeCharts', 'Include Elevation & Weather Curves'],
+                ['includeMap', 'Include Route Cartography'],
+                ['includeWeatherDetails', 'Include Waypoint Cue Table'],
+                ['includeAlerts', 'Include Weather Advisories'],
+                ['includeStatistics', 'Include Aggregate Metrics'],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key} className="flex items-center justify-between px-3.5 py-2.5">
+                <Label
+                  htmlFor={`export-${key}`}
+                  className="text-[13px] text-[var(--ink)] cursor-pointer font-normal"
+                >
+                  {label}
+                </Label>
+                <Switch
+                  id={`export-${key}`}
+                  checked={exportOptions[key]}
+                  onCheckedChange={(checked) => handleExportOptionChange(key, checked)}
+                />
+              </div>
+            ))}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+
+      <div className="mt-4 pt-3 border-t border-[var(--line)] text-[12px] text-[var(--muted)] flex items-start gap-2">
+        <CheckCircle className="h-3.5 w-3.5 text-[var(--meteo-tail)] shrink-0 mt-0.5" />
+        <span>
+          Standalone HTML, printable PDF cue sheet, 2400px warm-paper PNG sheet, CSV, JSON, and
+          GeoJSON.
+        </span>
       </div>
     </div>
   );

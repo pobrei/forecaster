@@ -1,55 +1,55 @@
 "use client";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { WifiOff, RefreshCw, Home } from 'lucide-react'
-import Link from 'next/link'
+import { WifiOff, RefreshCw, Home } from 'lucide-react';
+import Link from 'next/link';
 
 export default function OfflinePage() {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 p-3 bg-muted rounded-full w-fit">
-            <WifiOff className="h-8 w-8 text-muted-foreground" />
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex items-center justify-center p-5">
+      <div className="w-full max-w-md border border-[var(--line-strong)] bg-[var(--bg)] p-7 space-y-5">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--muted)]">
+            <span className="h-2 w-2 bg-[var(--accent)]" />
+            <span>Offline Mode</span>
           </div>
-          <CardTitle>You&apos;re Offline</CardTitle>
-          <CardDescription>
-            It looks like you&apos;ve lost your internet connection. Some features may not be available.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="text-sm text-muted-foreground">
-            <p className="mb-2">While offline, you can still:</p>
-            <ul className="list-disc list-inside space-y-1">
-              <li>View previously loaded routes</li>
-              <li>Access cached weather data</li>
-              <li>Export saved forecasts</li>
-            </ul>
+          <div className="flex items-center gap-2.5">
+            <WifiOff className="h-5 w-5 text-[var(--accent)] shrink-0" />
+            <h1 className="text-xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
+              No network connection.
+            </h1>
           </div>
-          
-          <div className="flex flex-col gap-2">
-            <Button 
-              onClick={() => window.location.reload()} 
-              className="w-full"
-            >
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Try Again
-            </Button>
-            
-            <Link href="/" className="w-full">
-              <Button variant="outline" className="w-full">
-                <Home className="h-4 w-4 mr-2" />
-                Go Home
-              </Button>
-            </Link>
-          </div>
-          
-          <div className="text-xs text-center text-muted-foreground">
-            Forecaster works best with an internet connection for real-time weather data.
-          </div>
-        </CardContent>
-      </Card>
+          <p className="text-[13px] text-[var(--ink-soft)] leading-relaxed">
+            Live weather model synthesis requires an internet connection to query Open-Meteo.
+          </p>
+        </div>
+
+        <div className="p-3.5 border border-[var(--line)] bg-[var(--surface)]/60 text-[12.5px] text-[var(--ink-soft)] space-y-1.5">
+          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink)] font-medium">
+            Available offline
+          </p>
+          <ul className="space-y-1">
+            <li>· Inspect previously loaded routes and pacing settings</li>
+            <li>· Review cached forecast responses</li>
+            <li>· Reconnect to refresh live weather models</li>
+          </ul>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mono-btn mono-btn-primary w-full h-10"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry Connection</span>
+          </button>
+
+          <Link href="/" className="mono-btn w-full h-10">
+            <Home className="h-3.5 w-3.5" />
+            <span>Return to Forecaster</span>
+          </Link>
+        </div>
+      </div>
     </div>
-  )
+  );
 }
